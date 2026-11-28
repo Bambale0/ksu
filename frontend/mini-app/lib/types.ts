@@ -305,6 +305,7 @@ export type TrendQualityOption = {
   admin_free?: boolean;
   billing_seconds?: number | null;
   default?: boolean;
+  requires_no_image_references?: boolean;
 };
 
 export type TrendReferenceSlot = {
@@ -468,4 +469,4 @@ export type Draft = {
   quantity?: number;
 };
 
-export type Route = "home" | "feed" | "catalog" | "create" | "history" | "profile" | "partners";
+export type Route = "home" | "feed" | "catalog" | "create" | "history" | "profile" | "partners" | "ai-chat";
