@@ -60,8 +60,9 @@ async def test_retry_quote_uses_explicit_ratio_only_for_failed_items(monkeypatch
     monkeypatch.setattr(BillingAccessService, "decision", AsyncMock(return_value=SimpleNamespace(
         effective_cost=Decimal("20"), retail_cost=Decimal("20"), admin_free=False,
     )))
+    session = SimpleNamespace(scalars=AsyncMock(return_value=SimpleNamespace(all=lambda: [])))
     quote = await BatchRecoveryService.quote(
-        object(), user_id=uuid.uuid4(), batch_id=job.id, aspect_ratio="9:16",
+        session, user_id=uuid.uuid4(), batch_id=job.id, aspect_ratio="9:16",
     )
     assert quote["failed_count"] == 1
     assert prepare.await_args.kwargs["parameters"]["aspect_ratio"] == "9:16"
