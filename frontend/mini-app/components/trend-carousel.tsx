@@ -10,6 +10,18 @@ type Props = {
   trackRef?: RefObject<HTMLDivElement | null>;
 };
 
+// Include both scroll boundaries even when the last card cannot align with
+// the leading edge. Account for the track's snap inset, not just card width.
+function snapPositions(node: HTMLDivElement): number[] {
+  const max = Math.max(0, node.scrollWidth - node.clientWidth);
+  const inset = parseFloat(getComputedStyle(node).scrollPaddingLeft) || 0;
+  const left = node.getBoundingClientRect().left + node.clientLeft;
+  return [0, ...Array.from(node.children, child => {
+    const position = child.getBoundingClientRect().left - left + node.scrollLeft - inset;
+    return Math.max(0, Math.min(max, position));
+  }), max].sort((a, b) => a - b);
+}
+
 export function TrendCarousel({ className, label, children, trackRef }: Props) {
   const localRef = useRef<HTMLDivElement>(null);
   const track = trackRef ?? localRef;
@@ -40,10 +52,13 @@ export function TrendCarousel({ className, label, children, trackRef }: Props) {
   const advance = (direction: -1 | 1) => {
     const node = track.current;
     if (!node) return;
-    const gap = parseFloat(getComputedStyle(node).columnGap) || 0;
-    const width = node.firstElementChild?.getBoundingClientRect().width || node.clientWidth;
-    node.scrollBy({
-      left: direction * (width + gap),
+    const positions = snapPositions(node);
+    const current = node.scrollLeft;
+    const target = direction === 1
+      ? positions.find(position => position > current + 1) ?? positions[positions.length - 1]
+      : positions.slice().reverse().find(position => position < current - 1) ?? 0;
+    node.scrollTo({
+      left: target,
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   };

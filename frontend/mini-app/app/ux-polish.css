@@ -130,9 +130,13 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--trend-carousel-inset, 0px);
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
+.trend-carousel > .live-trend-rail { --trend-carousel-inset: 2px; }
+.trend-carousel > .ready-trend-rail,
+.trend-carousel > .template-rail-track { --trend-carousel-inset: 3px; }
 .trend-carousel > .trend-carousel-track::-webkit-scrollbar {
   display: none;
 }

@@ -381,6 +381,10 @@ test('trend carousels hide browser scrollbars and expose working next/previous c
     const next = carousel.getByRole('button', { name: 'Следующие карточки', exact: true });
     const previous = carousel.getByRole('button', { name: 'Предыдущие карточки', exact: true });
     await expect(next).toBeEnabled();
+    await expect.poll(() => track.evaluate(node => ({
+      start: Math.abs(node.scrollLeft) <= 1,
+      inset: Math.abs(parseFloat(getComputedStyle(node).scrollPaddingLeft) - parseFloat(getComputedStyle(node).paddingLeft)) <= 1,
+    }))).toEqual({ start: true, inset: true });
     await expect(previous).toBeDisabled();
     await expect.poll(() => track.evaluate(node => ({
       hidden: getComputedStyle(node).scrollbarWidth,
@@ -395,6 +399,16 @@ test('trend carousels hide browser scrollbars and expose working next/previous c
     await previous.click();
     await expect.poll(() => track.evaluate(node => node.scrollLeft)).toBeLessThan(2);
     await expect(previous).toBeDisabled();
+    // Reach the actual far edge, including a partially visible final card.
+    const count = await track.locator(':scope > *').count();
+    for (let i = 0; i < count && await next.isEnabled(); i++) {
+      const before = await track.evaluate(node => node.scrollLeft);
+      await next.click();
+      await expect.poll(() => track.evaluate(node => node.scrollLeft)).toBeGreaterThan(before);
+    }
+    await expect(next).toBeDisabled();
+    await expect.poll(() => track.evaluate(node => Math.abs(node.scrollWidth - node.clientWidth - node.scrollLeft))).toBeLessThanOrEqual(1);
+    await expect(previous).toBeEnabled();
   }
   const single = page.locator('#roxy-home-trend-folders .home-trend-folder-row').filter({ has: page.getByRole('button', { name: /Осень/ }) });
   await single.locator('.trend-collection-preview-track').scrollIntoViewIfNeeded();
