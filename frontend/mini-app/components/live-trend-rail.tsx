@@ -1,5 +1,7 @@
 "use client";
 
+import { TrendCarousel } from "@/components/trend-carousel";
+
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 
@@ -176,7 +178,7 @@ export function LiveTrendRail({
         {error || trendError}
         {!error && trendError ? <button className="secondary" type="button" onClick={onRetryTrends}>Повторить</button> : null}
       </div> : null}
-      {trends.length ? <div className="live-trend-rail">
+      {trends.length ? <TrendCarousel className="live-trend-rail" label="Актуальные тренды">
         {trends.map((trend) => (
           <article className="live-trend-card" key={trend.id}>
             <button className="live-trend-open" type="button" onClick={() => { haptic("light"); window.location.assign(`/mini-app/trend/?id=${encodeURIComponent(trend.id)}`); }}>
@@ -190,7 +192,7 @@ export function LiveTrendRail({
             {isAdmin ? <button className="live-trend-delete" type="button" aria-label={`Удалить ${trend.title}`} onClick={() => void remove(trend)}>{busyId === trend.id ? "…" : "Удалить"}</button> : null}
           </article>
         ))}
-      </div> : <div className="live-trend-empty">Новые сценарии скоро появятся здесь.</div>}
+      </TrendCarousel> : <div className="live-trend-empty">Новые сценарии скоро появятся здесь.</div>}
     </section>
   );
 
