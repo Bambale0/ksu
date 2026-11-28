@@ -157,7 +157,3 @@
   opacity: 0;
   pointer-events: none;
 }
-@media (hover: none) and (pointer: coarse) {
-  .trend-carousel-arrow { display: none; }
-  .trend-carousel-arrow:focus-visible { display: grid; }
-}

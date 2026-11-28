@@ -44,7 +44,7 @@ export function TrendCarousel({ className, label, children, trackRef }: Props) {
     const width = node.firstElementChild?.getBoundingClientRect().width || node.clientWidth;
     node.scrollBy({
       left: direction * (width + gap),
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   };
 

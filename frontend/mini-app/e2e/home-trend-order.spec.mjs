@@ -368,6 +368,7 @@ for (const route of ['home', 'catalog']) {
 
 
 test('trend carousels hide browser scrollbars and expose working next/previous controls', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await mockHome(page, { mediaPreviews: true });
   await page.goto('/mini-app/?route=home');
