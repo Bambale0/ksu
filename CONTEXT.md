@@ -1,3 +1,9 @@
+## Active Fix — trend carousels without native horizontal scrollbar (2026-11-28)
+
+- Baseline main/production f8f301adc7ef3259d008b879e5461f4419b0c9fa. Screenshot shows a native horizontal scrollbar. Source confirms missing scrollbar suppression on category preview tracks and ready scenario rail; live rail already hides its native bar but lacks desktop controls. Apply one shared native-scroll carousel across all four trend rails (home/catalog collection previews, ready scenarios, live trends). Keep native touch/trackpad scrolling, lazy preview observation, trend links/admin buttons, full category vertical grid, prices and backend unchanged. Provide previous/next buttons only when overflowing, disabled at edges; keyboard focus and reduced motion. No autoplay, new dependencies or duplicated cards.
+- Regression: check real scroll overflow and hidden scrollbar, snap alignment, functional next/previous, single-card case, existing links and full gallery. Exact SHA CI and release marker required. Test-only RED runtime not yet executed. Rollback by reverting PR.
+- Guidance reused from immediately preceding KSU frontend release: AGENTS, ROXY_DESIGN_SYSTEM, local TDD, claw frontend QA, wondelai UI, dev-agents-pack, anthropics webapp-testing, skills and agentskills README. Local .agents index unavailable in remote audit. No production config changes.
+
 ## Active Feature Execution — AI CHAT tools navigation (2026-11-28)
 
 - Follow-up: CI 46150411738 job 140995595433 failed after 684 passed because the previous implementation changed the one-line navigation contract. Restore nowrap/ellipsis and use adaptive unequal columns on narrow screens with 44px minimum targets and 11px text. Strengthen existing real-browser geometry regression to require nowrap and 11px without clipping. Prior five checks passed; all must rerun on this new SHA. Production f7dbb665 confirmed for the prior resolution feature.

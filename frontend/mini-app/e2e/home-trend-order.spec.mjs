@@ -365,3 +365,38 @@ for (const route of ['home', 'catalog']) {
     await expect(page.locator('#roxy-home-trend-folders').getByRole('tab', { name: /Видео/ })).toBeVisible();
   });
 }
+
+
+test('trend carousels hide browser scrollbars and expose working next/previous controls', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockHome(page, { mediaPreviews: true });
+  await page.goto('/mini-app/?route=home');
+  const live = page.locator('#roxy-home-live-trends .trend-carousel');
+  const category = page.locator('#roxy-home-trend-folders .home-trend-folder-row').filter({ has: page.getByRole('button', { name: /День рождения/ }) }).locator('.trend-carousel');
+  const ready = page.locator('.trend-carousel').filter({ has: page.locator('.ready-trend-rail') });
+  for (const carousel of [live, category, ready]) {
+    const track = carousel.locator('.trend-carousel-track');
+    await track.scrollIntoViewIfNeeded();
+    const next = carousel.getByRole('button', { name: 'Следующие карточки', exact: true });
+    const previous = carousel.getByRole('button', { name: 'Предыдущие карточки', exact: true });
+    await expect(next).toBeEnabled();
+    await expect(previous).toBeDisabled();
+    await expect.poll(() => track.evaluate(node => ({
+      hidden: getComputedStyle(node).scrollbarWidth,
+      webkit: getComputedStyle(node, '::-webkit-scrollbar').display,
+      scrolling: getComputedStyle(node).overflowX,
+      snap: getComputedStyle(node).scrollSnapType,
+      overflow: node.scrollWidth > node.clientWidth,
+    }))).toEqual({ hidden: 'none', webkit: 'none', scrolling: 'auto', snap: 'x mandatory', overflow: true });
+    await next.click();
+    await expect.poll(() => track.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+    await expect(previous).toBeEnabled();
+    await previous.click();
+    await expect.poll(() => track.evaluate(node => node.scrollLeft)).toBeLessThan(2);
+    await expect(previous).toBeDisabled();
+  }
+  const single = page.locator('#roxy-home-trend-folders .home-trend-folder-row').filter({ has: page.getByRole('button', { name: /Осень/ }) });
+  await single.locator('.trend-collection-preview-track').scrollIntoViewIfNeeded();
+  await expect(single.locator('.trend-collection-preview-card')).toHaveCount(1);
+  await expect(single.getByRole('button', { name: 'Следующие карточки', exact: true })).toHaveCount(0);
+});
