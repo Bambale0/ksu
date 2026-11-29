@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { TrendPreviewMedia } from "@/components/trend-preview-media";
 import { haptic, telegramHeaders } from "@/lib/telegram";
 import { trendUsageLabel } from "@/lib/trend-usage";
+import { clearTrendCollectionTarget, requestTrendEdit, TREND_UPDATED_EVENT } from "@/lib/trend-admin-api";
 import type { TrendItem } from "@/lib/types";
 
 function catalogScreen(): HTMLElement | null {
@@ -133,6 +134,24 @@ export function LiveTrendRail({
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, []);
 
+  useEffect(() => {
+    if (!isAdmin) return;
+    const onUpdated = () => { void onRetryTrends(); };
+    window.addEventListener(TREND_UPDATED_EVENT, onUpdated);
+    return () => window.removeEventListener(TREND_UPDATED_EVENT, onUpdated);
+  }, [isAdmin, onRetryTrends]);
+
+  const edit = (trend: TrendItem) => {
+    if (!isAdmin || busyId) return;
+    setError("");
+    clearTrendCollectionTarget();
+    if (!requestTrendEdit(trend.id)) {
+      setError("Редактор ещё не готов. Попробуйте снова.");
+      return;
+    }
+    haptic("light");
+  };
+
   const remove = async (trend: TrendItem) => {
     if (!isAdmin || busyId) return;
     if (!window.confirm(`Удалить «${trend.title}» навсегда?`)) return;
@@ -167,6 +186,7 @@ export function LiveTrendRail({
         .live-trend-copy small { color:rgba(255,255,255,.72); font-size:11px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
         .live-trend-meta { display:flex; flex-wrap:wrap; gap:6px; }
         .live-trend-meta span { padding:5px 8px; border-radius:999px; background:rgba(15,10,22,.66); border:1px solid rgba(220,180,255,.22); backdrop-filter:blur(10px); color:#efdfff; font-size:9px; font-weight:850; }
+        .live-trend-edit { position:absolute; z-index:4; top:10px; left:10px; min-width:44px; min-height:44px; padding:0 12px; border:1px solid rgba(220,180,255,.4); border-radius:999px; background:rgba(22,12,34,.88); color:#f1dfff; backdrop-filter:blur(12px); font-weight:850; }
         .live-trend-delete { position:absolute; z-index:4; top:10px; right:10px; min-width:38px; height:38px; padding:0 10px; border:1px solid rgba(255,115,150,.35); border-radius:999px; background:rgba(22,8,14,.74); color:#ffd7df; backdrop-filter:blur(12px); font-weight:900; }
         .live-trend-empty { padding:18px; border:1px dashed rgba(190,130,255,.26); border-radius:22px; color:var(--muted); background:rgba(16,12,22,.72); }
         @media (min-width:720px) { .live-trend-rail { grid-auto-columns:minmax(230px, 310px); } }
@@ -189,7 +209,10 @@ export function LiveTrendRail({
                 <span className="live-trend-meta"><span>{trendUsageLabel(trend.usage_count)}</span><span>{mediaLabel(trend)}</span><span>{price(trend)}</span>{trend.billing_seconds ? <span>{trend.billing_seconds} сек</span> : null}</span>
               </span>
             </button>
-            {isAdmin ? <button className="live-trend-delete" type="button" aria-label={`Удалить ${trend.title}`} onClick={() => void remove(trend)}>{busyId === trend.id ? "…" : "Удалить"}</button> : null}
+            {isAdmin ? <>
+              <button className="live-trend-edit" type="button" aria-label={`Редактировать ${trend.title}`} disabled={Boolean(busyId)} onClick={() => edit(trend)}>Ред.</button>
+              <button className="live-trend-delete" type="button" aria-label={`Удалить ${trend.title}`} onClick={() => void remove(trend)}>{busyId === trend.id ? "…" : "Удалить"}</button>
+            </> : null}
           </article>
         ))}
       </TrendCarousel> : <div className="live-trend-empty">Новые сценарии скоро появятся здесь.</div>}
