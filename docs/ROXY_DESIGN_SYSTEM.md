@@ -181,3 +181,7 @@ CI also runs backend migrations and the full Python regression suite.
 Never restore the deleted customer application as a compatibility shortcut.
 
 If a capability from the historical app is needed, implement it in React and call the existing backend API. The backend is the reusable production layer; the deleted DOM/CSS/vanilla customer shell is not.
+
+## Trend carousels
+
+Live trends, ready scenarios and category preview rails share `TrendCarousel`. Tracks keep native horizontal touch/trackpad scrolling and snap to cards, with browser scrollbars hidden in both Chromium/WebKit and Firefox. Desktop controls advance by card and disappear when there is no overflow; the full selected category remains a vertical two-column gallery. Reduced-motion preferences are respected. No autoplay or duplicated cards.

@@ -1,5 +1,7 @@
 "use client";
 
+import { TrendCarousel } from "@/components/trend-carousel";
+
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -75,7 +77,7 @@ function CollectionPreview({ folder }: { folder: TrendCollection }) {
     return () => { active = false; observer.disconnect(); };
   }, [folder.id]);
 
-  return <div ref={track} className="trend-collection-preview-track" aria-label={`Шаблоны категории ${folder.title}`}>
+  return <TrendCarousel trackRef={track} className="trend-collection-preview-track" label={`Шаблоны категории ${folder.title}`}>
     {failed ? <span className="trend-collection-preview-status">Превью недоступны. Откройте все шаблоны.</span>
       : items === null ? <span className="trend-collection-preview-status" role="status">Загружаю шаблоны…</span>
       : items.length === 0 ? <span className="trend-collection-preview-status">В категории пока нет шаблонов.</span>
@@ -84,7 +86,7 @@ function CollectionPreview({ folder }: { folder: TrendCollection }) {
         {trend.media_type === "video" ? <span className="trend-collection-preview-kind">Видео</span> : null}
         <strong>{trend.title}</strong>
       </a>)}
-  </div>;
+  </TrendCarousel>;
 }
 
 function TrendCards({ trends }: { trends: TrendItem[] }) {

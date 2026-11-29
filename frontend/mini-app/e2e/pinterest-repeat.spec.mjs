@@ -27,7 +27,7 @@ const sceneAnalysis = {
   must_preserve: ['hand placement', 'head angle', 'subject scale', 'background geometry'],
 };
 
-async function mockApi(page) {
+async function mockApi(page, { analysisGate = Promise.resolve(), changedQuoteGate = null } = {}) {
   await installTelegram(page);
   let uploadIndex = 0;
   const runBodies = [];
@@ -55,14 +55,17 @@ async function mockApi(page) {
     if (path === '/api/v1/pinterest-repeat/options') return json({ model_id: 'nano-banana-pro', aspect_ratio_options: ['1:1', '9:16'], aspect_ratio_required: true, default_aspect_ratio: null });
     if (path === '/api/v1/pinterest-repeat/analyze') {
       expect(request.postDataJSON()).toEqual({ scene_reference_url: 'https://media.example.test/scene.jpg' });
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await analysisGate;
       return json({ analysis: sceneAnalysis, model: 'gemini-2.5-pro', cached: false });
     }
     if (path === '/api/v1/pinterest-repeat/quote') {
       const body = request.postDataJSON();
       quoteBodies.push(body);
       const changed = body.height_cm === 180 || body.aspect_ratio === '1:1';
-      if (changed) await new Promise((resolve) => setTimeout(resolve, 700));
+      if (changed) {
+        if (changedQuoteGate) await changedQuoteGate;
+        else await new Promise((resolve) => setTimeout(resolve, 700));
+      }
       const cost = changed ? '18.00' : '12.00';
       return json({
         mode: 'pinterest_repeat',
@@ -115,79 +118,101 @@ const identityFile = {
 
 test('Pinterest repeat analyzes the scene and blocks stale-quote submit', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const { runBodies, quoteBodies } = await mockApi(page);
-  await page.goto('/mini-app/pinterest-repeat/');
+  // Hold the mock responses until their corresponding pending-state assertions
+  // have run. A 100ms response could finish before WebKit observed the spinner.
+  let releaseAnalysis;
+  const analysisGate = new Promise(resolve => { releaseAnalysis = resolve; });
+  let releaseChangedQuote;
+  const changedQuoteGate = new Promise(resolve => { releaseChangedQuote = resolve; });
+  const { runBodies, quoteBodies } = await mockApi(page, { analysisGate, changedQuoteGate });
+  try {
+    await page.goto('/mini-app/pinterest-repeat/');
 
-  await expect(page.getByRole('heading', { name: 'Повтори фото с Pinterest' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Референс' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Ваши ракурсы' })).toBeVisible();
-  await expect(page.getByText('РЕФЕРЕНС', { exact: true })).toBeVisible();
-  await expect(page.getByText('ТЫ', { exact: true })).toBeVisible();
-  await expect(page.getByText('КОГО ВСТАВЛЯЕМ', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Желаемое выражение лица')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Повтори фото с Pinterest' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Референс' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ваши ракурсы' })).toBeVisible();
+    await expect(page.getByText('РЕФЕРЕНС', { exact: true })).toBeVisible();
+    await expect(page.getByText('ТЫ', { exact: true })).toBeVisible();
+    await expect(page.getByText('КОГО ВСТАВЛЯЕМ', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Желаемое выражение лица')).toHaveCount(0);
 
-  await page.locator('input[type="file"]').first().setInputFiles(sceneFile);
-  await expect(page.getByAltText('Референс сцены')).toBeVisible();
-  await expect(page.getByText('Разбираем сцену, позу, свет и эмоцию…')).toBeVisible();
+    await page.locator('input[type="file"]').first().setInputFiles(sceneFile);
+    await expect(page.getByAltText('Референс сцены')).toBeVisible();
+    await expect(page.getByText('Разбираем сцену, позу, свет и эмоцию…')).toBeVisible();
 
-  // Target identity independently of the asynchronous scene input replacement.
-  // Empty MIME + .heic mirrors iOS/WebView uploads.
-  await page.getByRole('region', { name: 'Ваши ракурсы' }).locator('input[type="file"]').setInputFiles(identityFile);
-  const identityPreviews = page.getByAltText('Ваш ракурс 1');
-  await expect(identityPreviews).toHaveCount(2);
-  await expect(identityPreviews.nth(0)).toBeVisible();
-  await expect(identityPreviews.nth(1)).toBeVisible();
-  await expect(page.getByText('1–5 ракурсов одного человека · сейчас 1/5')).toBeVisible();
-  await expect(page.getByText('сцена, свет и поза считаны с референса')).toBeVisible();
-  await expect(page.getByText('эмоция: calm confidence · взгляд: directly into camera')).toBeVisible();
-  await expect(page.getByText('камера: eye-level camera, natural portrait perspective')).toBeVisible();
+    // Target identity independently of the asynchronous scene input replacement.
+    // Empty MIME + .heic mirrors iOS/WebView uploads.
+    await page.getByRole('region', { name: 'Ваши ракурсы' }).locator('input[type="file"]').setInputFiles(identityFile);
+    const identityPreviews = page.getByAltText('Ваш ракурс 1');
+    await expect(identityPreviews).toHaveCount(2);
+    await expect(identityPreviews.nth(0)).toBeVisible();
+    await expect(identityPreviews.nth(1)).toBeVisible();
+    await expect(page.getByText('1–5 ракурсов одного человека · сейчас 1/5')).toBeVisible();
+    await expect(page.getByText('Разбираем сцену, позу, свет и эмоцию…')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Разбираем референс…' })).toBeDisabled();
+    expect(runBodies).toEqual([]);
+    releaseAnalysis();
+    await expect(page.getByText('сцена, свет и поза считаны с референса')).toBeVisible();
+    await expect(page.getByText('эмоция: calm confidence · взгляд: directly into camera')).toBeVisible();
+    await expect(page.getByText('камера: eye-level camera, natural portrait perspective')).toBeVisible();
 
-  const create = page.getByRole('button', { name: 'Создать →' });
-  const price = page.locator('.pin-summary strong');
-  await expect(price).toHaveText('—');
-  await expect(create).toBeDisabled();
-  expect(quoteBodies).toEqual([]);
-  await page.getByLabel('Соотношение сторон').selectOption('9:16');
-  await expect(price).toHaveText('12 ROX');
-  await expect(create).toBeDisabled();
-  await page.getByLabel('Подтверждаю права на фото').check();
-  await expect(create).toBeEnabled();
+    const create = page.getByRole('button', { name: 'Создать →' });
+    const price = page.locator('.pin-summary strong');
+    await expect(price).toHaveText('—');
+    await expect(create).toBeDisabled();
+    expect(quoteBodies).toEqual([]);
+    await page.getByLabel('Соотношение сторон').selectOption('9:16');
+    await expect(price).toHaveText('12 ROX');
+    await expect(create).toBeDisabled();
+    await page.getByLabel('Подтверждаю права на фото').check();
+    await expect(create).toBeEnabled();
 
-  await page.getByLabel('Соотношение сторон').selectOption('1:1');
-  await expect(create).toBeDisabled();
-  await expect(price).toHaveText('Считаем…');
-  await page.getByLabel('Рост').fill('180');
-  await expect(price).toHaveText('Считаем…');
-  await expect(create).toBeDisabled();
+    await page.getByLabel('Соотношение сторон').selectOption('1:1');
+    await expect(create).toBeDisabled();
+    await expect(price).toHaveText('Считаем…');
+    const latestQuoteRequest = page.waitForRequest(request => {
+      if (new URL(request.url()).pathname !== '/api/v1/pinterest-repeat/quote' || request.method() !== 'POST') return false;
+      const body = request.postDataJSON();
+      return body.height_cm === 180 && body.aspect_ratio === '1:1';
+    });
+    await page.getByLabel('Рост').fill('180');
+    await latestQuoteRequest;
+    await expect(price).toHaveText('Считаем…');
+    await expect(create).toBeDisabled();
 
-  // Even a programmatic click must not submit while the request no longer
-  // matches the rendered quote.
-  await create.evaluate((button) => button.click());
-  await page.waitForTimeout(150);
-  expect(runBodies).toHaveLength(0);
+    // Even a programmatic click must not submit while the request no longer
+    // matches the rendered quote.
+    await create.evaluate((button) => button.click());
+    await page.waitForTimeout(150);
+    expect(runBodies).toHaveLength(0);
 
-  await expect(price).toHaveText('18 ROX', { timeout: 3000 });
-  await expect(create).toBeEnabled();
+    releaseChangedQuote();
+    await expect(price).toHaveText('18 ROX', { timeout: 3000 });
+    await expect(create).toBeEnabled();
 
-  const runRequestPromise = page.waitForRequest((request) => {
-    const path = new URL(request.url()).pathname;
-    return path === '/api/v1/pinterest-repeat/run' && request.method() === 'POST';
-  });
-  await create.click();
-  const runRequest = await runRequestPromise;
-  const submitted = runRequest.postDataJSON();
+    const runRequestPromise = page.waitForRequest((request) => {
+      const path = new URL(request.url()).pathname;
+      return path === '/api/v1/pinterest-repeat/run' && request.method() === 'POST';
+    });
+    await create.click();
+    const runRequest = await runRequestPromise;
+    const submitted = runRequest.postDataJSON();
 
-  expect(submitted).toEqual({
-    scene_reference_url: 'https://media.example.test/scene.jpg',
-    identity_reference_urls: ['https://media.example.test/me-1.jpg'],
-    height_cm: 180,
-    aspect_ratio: '1:1',
-    weight_kg: 55,
-    scene_analysis: sceneAnalysis,
-    confirmed: true,
-  });
-  expect(runRequest.headers()['idempotency-key']).toBeTruthy();
-  await expect.poll(() => runBodies.length).toBe(1);
+    expect(submitted).toEqual({
+      scene_reference_url: 'https://media.example.test/scene.jpg',
+      identity_reference_urls: ['https://media.example.test/me-1.jpg'],
+      height_cm: 180,
+      aspect_ratio: '1:1',
+      weight_kg: 55,
+      scene_analysis: sceneAnalysis,
+      confirmed: true,
+    });
+    expect(runRequest.headers()['idempotency-key']).toBeTruthy();
+    await expect.poll(() => runBodies.length).toBe(1);
+  } finally {
+    releaseAnalysis();
+    releaseChangedQuote();
+  }
 });
 
 test('changing identity photos revokes the previous rights confirmation', async ({ page }) => {
