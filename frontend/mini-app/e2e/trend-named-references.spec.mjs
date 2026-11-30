@@ -6,7 +6,7 @@ const slots = ['Персонаж', 'Одежда', 'Автомобиль', 'Фо
   id: `image_${order + 1}`, label, description: `Фото: ${label}`, kind: 'image', source: 'user', order, required: true,
 }));
 
-async function setup(page, schema = { mode: 'strict', slots }) {
+async function setup(page, schema = { mode: 'strict', slots }, overrides = {}) {
   const state = { runs: [], uploads: 0, errors: [] };
   page.on('pageerror', e => state.errors.push(e.message));
   await page.addInitScript(() => {
@@ -29,6 +29,7 @@ async function setup(page, schema = { mode: 'strict', slots }) {
       id: ID, title: 'Именные референсы', media_type: 'image', cost_rox: '25',
       reference_schema: schema, reference_requirements: { image: { min: 4, max: 4 } },
       user_fields: [{ key: 'Возраст', label: 'Возраст', type: 'number', required: true }],
+      ...overrides,
     });
     if (path === '/api/v1/me') return json({ id: 'viewer', telegram_id: 777, first_name: 'QA', balance_rox: '100' });
     if (path === '/api/v1/onboarding') return json({ enabled: false, completed: true });
@@ -67,4 +68,32 @@ test('four named slots retain identity on replace/delete and require personal fi
   expect(state.runs[0].reference_urls).toEqual([]);
   expect(state.errors).toEqual([]);
   await page.screenshot({ path: 'test-results/named-reference-slots-mobile.png', fullPage: true });
+});
+
+test('optional named WAN image removes 4K and submits an eligible resolution', async ({ page }) => {
+  const state = await setup(page, { mode: 'range', slots: [{ ...slots[0], required: false }] }, {
+    reference_requirements: { image: { min: 0, max: 1 } }, user_fields: [],
+    quality_options: [
+      { value: '1K', label: '1K', cost_rox: '25' },
+      { value: '2K', label: '2K', cost_rox: '25', default: true },
+      { value: '4K', label: '4K', cost_rox: '25', requires_no_image_references: true },
+    ],
+  });
+  await page.goto(`/mini-app/trend/?id=${ID}`);
+  const high = page.getByRole('radio', { name: /^4K/ });
+  await high.click();
+  await expect(high).toHaveAttribute('aria-checked', 'true');
+  await page.getByLabel('Загрузить Персонаж', { exact: true }).setInputFiles({ name: 'wan.png', mimeType: 'image/png', buffer: png });
+  await expect(high).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: /^2K/ })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Удалить Персонаж' }).click();
+  await expect(high).toBeVisible();
+  await high.click();
+  await page.getByLabel('Загрузить Персонаж', { exact: true }).setInputFiles({ name: 'wan.png', mimeType: 'image/png', buffer: png });
+  await expect(high).toHaveCount(0);
+  await page.getByRole('button', { name: 'Сгенерировать · 25 ROX' }).click();
+  await expect.poll(() => state.runs.length).toBe(1);
+  expect(state.runs[0].resolution).toBe('2K');
+  expect(state.runs[0].reference_inputs).toEqual([{ slot_id: 'image_1', kind: 'image', url: 'https://cdn.example/ref-2.png' }]);
+  expect(state.errors).toEqual([]);
 });

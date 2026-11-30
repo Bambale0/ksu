@@ -587,6 +587,9 @@ class TrendService:
         template: bool = False,
     ) -> dict[str, Any]:
         parameters = dict(recipe.get("parameters") or {})
+        schema = recipe.get("reference_schema")
+        if schema:
+            reference_urls = merge_reference_urls(schema, "image", reference_urls)
         TrendService._apply_resolution_override(
             recipe, parameters, resolution=resolution, has_image_references=bool(reference_urls),
         )
@@ -597,9 +600,6 @@ class TrendService:
             required=require_aspect_ratio,
         )
         spec = ModelCatalog.get(str(recipe["model_id"]))
-        schema = recipe.get("reference_schema")
-        if schema:
-            reference_urls = merge_reference_urls(schema, "image", reference_urls)
         for field in (*_REFERENCE_LIST_FIELDS, *_REFERENCE_SINGLE_FIELDS):
             parameters.pop(field, None)
         videos = video_reference_urls or []
@@ -728,7 +728,9 @@ class TrendService:
         recipe: dict[str, Any],
         refs: list[str],
     ) -> list[dict[str, Any]]:
-        options = TrendService._resolution_options(recipe, has_image_references=bool(refs))
+        schema = recipe.get("reference_schema")
+        all_image_refs = merge_reference_urls(schema, "image", refs) if schema else refs
+        options = TrendService._resolution_options(recipe, has_image_references=bool(all_image_refs))
         with_references = TrendService._resolution_options(recipe, has_image_references=True)
         default = TrendService._default_resolution(recipe)
         if default not in options:

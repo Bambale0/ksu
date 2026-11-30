@@ -326,3 +326,44 @@ async def test_invalid_named_identity_never_reaches_generation(monkeypatch, chan
             aspect_ratio="1:1",
         )
     create.assert_not_awaited()
+
+
+@pytest.mark.parametrize("preset", [True, False])
+@pytest.mark.asyncio
+async def test_named_wan_quality_respects_preset_and_optional_images(monkeypatch, preset):
+    from app.services.model_catalog import ModelCatalog
+    from app.services.trending_model_catalog import _validate_active_wan_request
+
+    raw = payload("strict" if preset else "range")
+    raw.update(model_id="wan-2.7-image-pro", prompt="portrait",
+               parameters={"aspect_ratio": "1:1", "resolution": "2K"})
+    slot = raw["reference_schema"]["slots"][0]
+    raw["reference_schema"]["slots"] = [slot]
+    if preset:
+        slot.update(source="admin", url="https://roxy.example/preset.jpg")
+    else:
+        slot["required"] = False
+    now = datetime.now(UTC)
+    item = SimpleNamespace(id=uuid.uuid4(), title="WAN", payload=raw,
+                           created_at=now, updated_at=now, is_active=True)
+
+    async def prepare(_session, *, model_id, prompt, parameters, billing_seconds):
+        _validate_active_wan_request(model_id, parameters)
+        return ModelCatalog.get(model_id), parameters, Decimal("20"), None, Decimal("20")
+
+    monkeypatch.setattr(GenerationService, "prepare_template_request", prepare)
+    session = AsyncMock()
+    session.get.return_value = item
+    view = await TrendService.get_public(session, trend_id=item.id)
+    assert view["reference_requirements"]["image"]["min"] == 0
+    assert [option["value"] for option in view["quality_options"]] == (
+        ["1K", "2K"] if preset else ["1K", "2K", "4K"]
+    )
+    recipe = TrendService.normalize_recipe(item.title, raw)
+    refs = [] if preset else ["https://roxy.example/user.jpg"]
+    with pytest.raises(TrendRecipeError, match="Unsupported image resolution"):
+        TrendService._parameters_with_references(recipe, refs, resolution="4K")
+    if not preset:
+        assert view["quality_options"][-1]["requires_no_image_references"] is True
+        assert TrendService._parameters_with_references(recipe, [], resolution="4K")["resolution"] == "4K"
+    assert TrendService._parameters_with_references(recipe, refs, resolution="2K")["resolution"] == "2K"
