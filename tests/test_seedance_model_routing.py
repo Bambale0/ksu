@@ -93,9 +93,9 @@ def test_seedance_explicit_reference_mode_wins_over_generic_input_url() -> None:
 
 
 @pytest.mark.asyncio
-async def test_seedance_25_reference_mode_survives_generation_prepare() -> None:
+async def test_seedance_25_reference_mode_survives_generation_prepare(empty_reference_session) -> None:
     spec, clean, _cost, seconds, _unit = await GenerationService.prepare_request(
-        object(),  # type: ignore[arg-type]
+        empty_reference_session,
         model_id="seedance-2.5",
         prompt="consistent subject",
         parameters={
@@ -118,9 +118,9 @@ async def test_seedance_25_reference_mode_survives_generation_prepare() -> None:
 
 
 @pytest.mark.asyncio
-async def test_seedance_20_explicit_hybrid_uses_reference_mode_before_billing() -> None:
+async def test_seedance_20_explicit_hybrid_uses_reference_mode_before_billing(empty_reference_session) -> None:
     spec, clean, _cost, seconds, _unit_price = await GenerationService.prepare_request(
-        object(),  # type: ignore[arg-type]
+        empty_reference_session,
         model_id="seedance-2.0",
         prompt="hybrid control",
         parameters={

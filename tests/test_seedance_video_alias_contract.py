@@ -15,6 +15,9 @@ from app.services.reference_resolver import ReferenceResolver
 
 
 class TrustedReferenceSession:
+    async def scalars(self, _statement: Any) -> SimpleNamespace:
+        return SimpleNamespace(all=lambda: [])
+
     async def scalar(self, _statement: Any) -> SimpleNamespace:
         return SimpleNamespace(
             duration_ms=5_000,

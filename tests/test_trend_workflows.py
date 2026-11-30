@@ -356,6 +356,7 @@ async def test_workflow_state_creation_preserves_usage_until_first_accepted_gene
     item = SimpleNamespace(id=uuid4(), title="Photo then video", is_active=True, payload=_v2_payload())
     item.payload["usage_count"] = 7
     session = AsyncMock()
+    session.scalars.return_value = SimpleNamespace(all=lambda: [])
     session.scalar = AsyncMock(side_effect=[None, item, item])
     session.add = Mock()
 

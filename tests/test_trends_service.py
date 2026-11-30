@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -14,6 +14,12 @@ from app.services.generations import GenerationService
 from app.services.model_catalog import ModelCatalog
 from app.services.model_routing import resolve_model_request
 from app.services.trends import TrendRecipeError, TrendService
+
+
+def _mock_session():
+    session = AsyncMock()
+    session.scalars.return_value = Mock(all=Mock(return_value=[]))
+    return session
 
 
 def _item() -> SimpleNamespace:
@@ -149,7 +155,7 @@ async def test_video_public_view_exposes_quality_options_from_resolution_pricing
 
     monkeypatch.setattr(GenerationService, "prepare_template_request", prepare)
 
-    view = await TrendService.public_view(AsyncMock(), item)
+    view = await TrendService.public_view(_mock_session(), item)
 
     assert view["cost_credits"] == "500.00"
     assert view["quality_options"] == [
@@ -193,7 +199,7 @@ async def test_public_view_exposes_only_fixed_aspect_ratio_choices(monkeypatch) 
 
     monkeypatch.setattr(GenerationService, "prepare_template_request", prepare)
 
-    view = await TrendService.public_view(AsyncMock(), item)
+    view = await TrendService.public_view(_mock_session(), item)
 
     assert view["aspect_ratio_options"] == ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"]
     assert "adaptive" not in view["aspect_ratio_options"]
@@ -212,7 +218,7 @@ async def test_video_public_view_preserves_recipe_resolution_absent_from_suggest
 
     monkeypatch.setattr(GenerationService, "prepare_template_request", prepare)
 
-    view = await TrendService.public_view(AsyncMock(), item)
+    view = await TrendService.public_view(_mock_session(), item)
 
     assert view["cost_credits"] == "900.00"
     assert [option["value"] for option in view["quality_options"]] == ["4K", "480p", "720p", "1080p"]
@@ -256,7 +262,7 @@ async def test_customer_price_reuses_billing_decision_for_quality_options(monkey
 @pytest.mark.asyncio
 async def test_public_view_does_not_serialize_curated_prompt_or_settings() -> None:
     item = _item()
-    session = AsyncMock()
+    session = _mock_session()
     view = await TrendService.public_view(session, item)
     assert view["prompt_hidden"] is True
     assert view["prompt_actions_allowed"] is False
@@ -272,7 +278,7 @@ async def test_public_view_exposes_thumbnail_for_local_preview_only() -> None:
     item = _item()
     item.payload["preview_url"] = "https://roxy.example/uploads/refs/image/example.png"
 
-    view = await TrendService.public_view(AsyncMock(), item)
+    view = await TrendService.public_view(_mock_session(), item)
 
     assert view["preview_thumbnail_url"].startswith(f"/api/v1/trends/{item.id}/preview-thumbnail?v=")
     assert TrendService.preview_thumbnail_url(item.id, "https://roxy.example/uploads/refs/image/changed.png") != view["preview_thumbnail_url"]
@@ -281,7 +287,7 @@ async def test_public_view_exposes_thumbnail_for_local_preview_only() -> None:
 @pytest.mark.asyncio
 async def test_run_uses_server_owned_recipe_and_only_merges_reference_urls(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     item = _item()
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     generation = _generation()
@@ -315,7 +321,7 @@ async def test_run_uses_server_owned_recipe_and_only_merges_reference_urls(monke
 @pytest.mark.asyncio
 async def test_run_applies_validated_video_resolution_override(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     item = _video_item()
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     create = AsyncMock(return_value=_generation())
@@ -349,7 +355,7 @@ async def test_run_applies_validated_video_resolution_override(monkeypatch) -> N
 @pytest.mark.asyncio
 async def test_run_requires_explicit_fixed_aspect_ratio(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     item = _video_item()
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     create = AsyncMock(return_value=_generation())
@@ -371,7 +377,7 @@ async def test_run_requires_explicit_fixed_aspect_ratio(monkeypatch) -> None:  #
 @pytest.mark.asyncio
 async def test_image_run_requires_explicit_fixed_aspect_ratio(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     item = _item()
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     create = AsyncMock(return_value=_generation())
@@ -392,7 +398,7 @@ async def test_image_run_requires_explicit_fixed_aspect_ratio(monkeypatch) -> No
 @pytest.mark.asyncio
 async def test_run_overrides_recipe_with_explicit_fixed_aspect_ratio(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     item = _video_item()
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     create = AsyncMock(return_value=_generation())
@@ -425,7 +431,7 @@ async def test_run_overrides_recipe_with_explicit_fixed_aspect_ratio(monkeypatch
 @pytest.mark.asyncio
 async def test_usage_counter_failure_does_not_fail_created_generation(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     item = _item()
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.side_effect = RuntimeError("analytics unavailable")
     generation = _generation()
@@ -485,7 +491,7 @@ async def test_run_applies_admin_selected_values_as_server_side_overrides(monkey
         {"key": "Возраст", "label": "Возраст", "type": "text"},
         {"key": "Надпись", "label": "Надпись", "type": "number"},
     ]
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     generation = _generation()
@@ -525,7 +531,7 @@ async def test_run_validates_auto_number_without_admin_ranges(monkeypatch) -> No
     item = _item()
     item.payload["prompt"] = "Birthday portrait"
     item.payload["user_fields"] = [{"key": "Возраст", "label": "Возраст", "min": 1, "max": 120}]
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     create = AsyncMock(return_value=_generation())
@@ -559,7 +565,7 @@ async def test_run_substitutes_legacy_tokens_and_keeps_overrides(monkeypatch) ->
     item = _item()
     item.payload["prompt"] = "На торте должно быть {{Возраст}} свечей, подпись {{Имя}}"
     item.payload.pop("user_fields", None)
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     create = AsyncMock(return_value=_generation())
@@ -587,7 +593,7 @@ async def test_public_view_exposes_safe_empty_field_schema_not_hidden_prompt_or_
     item.payload["user_fields"] = [
         {"key": "Возраст", "label": "Возраст", "type": "text", "min": 1, "max": 120, "default_value": "28"}
     ]
-    view = await TrendService.public_view(AsyncMock(), item)
+    view = await TrendService.public_view(_mock_session(), item)
     assert view["user_fields"] == [
         {"key": "Возраст", "label": "Возраст", "type": "number", "required": True, "max_length": 160}
     ]
@@ -629,7 +635,7 @@ async def test_trends_reject_video_inputs_before_generation(monkeypatch, entry_p
         item.payload["prompt"] = "Follow @Video1"
     else:
         item.payload["parameters"]["reference_video_urls"] = ["https://cdn.example.invalid/source.mp4"]
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     create = AsyncMock()
     monkeypatch.setattr(GenerationService, "create", create)
@@ -693,7 +699,7 @@ async def test_seedance_trend_run_keeps_video_preview_presentation_only(monkeypa
             "max_references": 1,
         }
     )
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     create = AsyncMock(return_value=_generation())
@@ -724,7 +730,7 @@ async def test_seedance_template_audio_is_preserved_when_customer_supplies_image
         "input_mode": "image", "min_references": 1, "max_references": 1,
     })
     item.payload["parameters"]["reference_audio_urls"] = [audio]
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     create = AsyncMock(return_value=_generation())
@@ -750,7 +756,7 @@ async def test_seedance_template_audio_is_preserved_when_customer_supplies_image
 ])
 async def test_unverified_optional_preview_keeps_trend_visible_and_valid(metadata) -> None:
     item = _video_item()
-    session = AsyncMock()
+    session = _mock_session()
     session.scalar.return_value = metadata
     # Real generation preparation must not require upload metadata for a
     # presentation-only preview that cannot safely be sent as a reference.
@@ -766,7 +772,7 @@ async def test_verified_preview_does_not_add_video_surcharge(monkeypatch) -> Non
 
     monkeypatch.setattr(settings, "generation_pricing_json", '{"seedance-2.0":{"per_second":40}}')
     item = _video_item()
-    session = AsyncMock()
+    session = _mock_session()
     session.scalar.return_value = SimpleNamespace(
         kind="video", status="ready", probe_status="ready", duration_ms=5000,
     )
@@ -779,7 +785,7 @@ async def test_verified_preview_does_not_add_video_surcharge(monkeypatch) -> Non
 @pytest.mark.asyncio
 async def test_unverified_optional_preview_is_not_sent_at_run(monkeypatch) -> None:
     item = _video_item()
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     create = AsyncMock(return_value=_generation())
@@ -799,7 +805,7 @@ async def test_unverified_optional_preview_is_not_sent_at_run(monkeypatch) -> No
 async def test_image_trend_keeps_video_preview_presentation_only() -> None:
     item = _item()
     item.payload["preview_url"] = "https://cdn.example.invalid/example.mov"
-    session = AsyncMock()
+    session = _mock_session()
     view = await TrendService.public_view(session, item)
     assert view["preview_url"] == item.payload["preview_url"]
     session.scalar.assert_not_awaited()
@@ -825,7 +831,7 @@ async def test_seedance25_preview_quotes_image_only_prices_at_all_qualities(monk
     item = _video_item()
     item.payload.update({"model_id": "seedance-2.5", "prompt": "Animate @Image1", "input_mode": "image"})
     item.payload["parameters"] = {"duration": 10}
-    session = AsyncMock()
+    session = _mock_session()
     session.scalar.return_value = SimpleNamespace(probe_status="ready", duration_ms=5000)
     await TrendService.validate_recipe(session, title=item.title, payload=item.payload)
     view = await TrendService.public_view(session, item)
@@ -844,7 +850,7 @@ async def test_public_view_repairs_legacy_numeric_season_field(label) -> None:
     item = _item()
     item.payload["user_fields"] = [{"key": label, "label": label, "type": "number"}]
 
-    view = await TrendService.public_view(AsyncMock(), item)
+    view = await TrendService.public_view(_mock_session(), item)
 
     assert view["user_fields"] == [
         {"key": label, "label": label, "type": "text", "required": True, "max_length": 160}
@@ -861,7 +867,7 @@ async def test_public_view_repairs_other_catalog_text_fields(label) -> None:
     item = _item()
     item.payload["user_fields"] = [{"key": label, "label": label, "type": "date"}]
 
-    view = await TrendService.public_view(AsyncMock(), item)
+    view = await TrendService.public_view(_mock_session(), item)
 
     assert view["user_fields"][0]["type"] == "text"
     assert "prompt" not in view
@@ -872,7 +878,7 @@ async def test_public_view_repairs_other_catalog_text_fields(label) -> None:
 async def test_invalid_trend_date_never_reaches_generation(monkeypatch, value) -> None:
     item = _item()
     item.payload["user_fields"] = [{"key": "Дата", "label": "Дата"}]
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     create = AsyncMock()
     monkeypatch.setattr(GenerationService, "create", create)
@@ -1035,7 +1041,7 @@ async def test_image_trend_quality_choices_and_override(monkeypatch) -> None:  #
         return ModelCatalog.get(model_id), parameters, prices[parameters["resolution"]], None, prices[parameters["resolution"]]
 
     monkeypatch.setattr(GenerationService, "prepare_template_request", prepare)
-    session = AsyncMock()
+    session = _mock_session()
     session.get.return_value = item
     session.scalar.return_value = item
     view = await TrendService.public_view(session, item)
@@ -1072,7 +1078,7 @@ async def test_wan_trend_quality_choices_respect_image_reference_context(monkeyp
 
     monkeypatch.setattr(GenerationService, "prepare_template_request", prepare)
     recipe = TrendService.normalize_recipe(item.title, item.payload)
-    view = await TrendService.public_view(AsyncMock(), item)
+    view = await TrendService.public_view(_mock_session(), item)
     options = view["quality_options"]
     assert [option["value"] for option in options] == (["1K", "2K"] if min_refs else ["1K", "2K", "4K"])
     if not min_refs:

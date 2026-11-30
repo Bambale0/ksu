@@ -36,3 +36,12 @@ def pytest_sessionstart(session: pytest.Session) -> None:
             'KSU_ALLOW_TEST_DATABASE=1. Use an isolated test database.',
             returncode=4,
         )
+
+
+@pytest.fixture
+def empty_reference_session():
+    """SQLAlchemy read seam for unregistered fixture media URLs (no durable rows)."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    return SimpleNamespace(scalars=AsyncMock(return_value=SimpleNamespace(all=lambda: [])))
