@@ -486,9 +486,9 @@ async def test_grok_text_route_rejects_unsupported_ratio_before_billing_or_outbo
     outbox.assert_not_called()
 
 
-async def test_grok_i2i_with_reference_keeps_image_contract_unchanged() -> None:
+async def test_grok_i2i_with_reference_keeps_image_contract_unchanged(empty_reference_session) -> None:
     spec, clean, cost, *_ = await GenerationService.prepare_request(
-        object(),
+        empty_reference_session,
         model_id="grok-image-i2i",
         prompt="Change the background",
         parameters={"image_urls": ["https://example.test/reference.png"]},
