@@ -44,6 +44,9 @@ jobs:
       - name: Verify Kling 4 generation journeys
         working-directory: frontend/mini-app
         run: npx playwright test e2e/kling4.spec.mjs --project=chromium --project=webkit-mobile
+      - name: Verify carousel boundaries in Chromium and iPhone WebKit
+        working-directory: frontend/mini-app
+        run: npx playwright test e2e/home-trend-order.spec.mjs --project=chromium --project=webkit-mobile --grep 'trend carousels hide browser scrollbars'
       - name: Run comprehensive Mini App audit
         working-directory: frontend/mini-app
         run: npx playwright test --project=chromium
@@ -77,6 +80,7 @@ jobs:
           e2e/public-site-reference.spec.mjs
           e2e/public-site-pages.spec.mjs
           e2e/public-site-entrypoints.spec.mjs
+          e2e/browser-landing.spec.mjs
           e2e/public-site-pricing.spec.mjs
           e2e/roxy-loading-video.spec.mjs
           e2e/web-browser-profile-signout.spec.mjs

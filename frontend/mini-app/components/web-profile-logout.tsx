@@ -3,54 +3,70 @@
 import { useEffect, useState } from "react";
 
 import { clearBrowserInitData, getBrowserInitData } from "@/lib/browser-auth-session";
-import { getInitDataFallback, isWebSessionAuthenticated } from "@/lib/telegram";
+import { getInitDataFallback, isWebSessionAuthenticated, openExternalLink } from "@/lib/telegram";
 
-/**
- * Only the verified first-party browser session can be logged out here.
- * Native Telegram Mini App never gets a logout button: its signed WebView
- * session and Telegram account are managed by the messenger.
- */
+const WEB_PROFILE_ENTRY = "/login?section=profile";
+
+/** Native Telegram can open the web studio; only a browser session can sign out. */
 export function WebProfileLogout() {
+  const [sessionKind, setSessionKind] = useState<"native" | "browser" | "cookie" | null>(null);
+
+  const [botUrl, setBotUrl] = useState<string | null>(null);
+  const [botLinkFailed, setBotLinkFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
 
-  const [sessionKind, setSessionKind] = useState<"cookie" | "legacy" | null>(null);
   useEffect(() => {
     const browserCredential = getBrowserInitData();
     const currentInitData = getInitDataFallback();
     const nativeUser = Boolean(window.Telegram?.WebApp?.initDataUnsafe?.user);
-    if (nativeUser || (currentInitData && currentInitData !== browserCredential)) return;
-    if (isWebSessionAuthenticated()) setSessionKind("cookie");
-    else if (browserCredential) setSessionKind("legacy");
+    // The browser boundary may expose its credential through an SDK facade.
+    const native = nativeUser || Boolean(currentInitData && currentInitData !== browserCredential);
+    if (native) setSessionKind("native");
+    else if (isWebSessionAuthenticated()) setSessionKind("cookie");
+    else if (browserCredential) setSessionKind("browser");
   }, []);
+
+  useEffect(() => {
+    if (sessionKind !== "browser" && sessionKind !== "cookie") return;
+    const controller = new AbortController();
+    let active = true;
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    setBotLinkFailed(false);
+    void fetch("/api/v1/browser-auth/config", { signal: controller.signal, credentials: "omit" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Bot config unavailable");
+        const config = await response.json();
+        const username = typeof config?.bot_username === "string" ? config.bot_username.replace(/^@/, "") : "";
+        if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) throw new Error("Invalid bot username");
+        if (active) setBotUrl("https://t.me/" + username);
+      })
+      .catch(() => { if (active) setBotLinkFailed(true); })
+      .finally(() => window.clearTimeout(timeout));
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [sessionKind, retry]);
 
   if (!sessionKind) return null;
 
-  const logout = async () => {
+  const signOut = async () => {
     if (working) return;
     setWorking(true);
     setError("");
     try {
-      if (sessionKind === "legacy") {
-        clearBrowserInitData();
-        window.location.replace("/login");
-        return;
+      if (sessionKind === "cookie") {
+        const response = await fetch("/api/v1/web-auth/logout", {
+          method: "POST", credentials: "same-origin", cache: "no-store",
+          headers: { Accept: "application/json", "Content-Type": "application/json" }, body: "{}",
+        });
+        if (!response.ok) throw new Error("Сервер не подтвердил выход. Попробуйте ещё раз.");
+        window.__ROXY_WEB_SESSION_AUTHENTICATED__ = false;
       }
-      const response = await fetch("/api/v1/web-auth/logout", {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: "{}",
-      });
-      if (!response.ok) {
-        throw new Error("Сервер не подтвердил выход. Попробуйте ещё раз.");
-      }
-
-      // Revoke the cookie-backed session before removing any client credential.
-      // Never delete drafts, saved media or other local user-owned content.
       clearBrowserInitData();
-      window.__ROXY_WEB_SESSION_AUTHENTICATED__ = false;
       window.location.replace("/login");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось выйти из аккаунта.");
@@ -59,22 +75,43 @@ export function WebProfileLogout() {
   };
 
   return (
-    <div className="panel web-profile-session" aria-label="Управление веб-сессией">
+    <section className="web-profile-session panel" aria-label="Веб-сессия">
       <div className="web-profile-session-copy">
-        <span className="kicker">Веб-аккаунт</span>
-        <p className="muted">Выйти из аккаунта на этом устройстве. Ваш баланс, работы и привязки сохранятся.</p>
+        <strong>
+          {sessionKind !== "native" ? (
+            botUrl ? <a className="web-profile-entry" href={botUrl} target="_blank" rel="noopener noreferrer">
+              Открыть Telegram <span aria-hidden="true">↗</span>
+            </a> : <span>Telegram</span>
+          ) : <a
+            className="web-profile-entry"
+            href={WEB_PROFILE_ENTRY}
+            onClick={(event) => {
+              if (sessionKind !== "native") return;
+              event.preventDefault();
+              // Use only the current origin and a fixed public route; never
+              // copy Telegram launch data, credentials, or user IDs into URLs.
+              openExternalLink(new URL(WEB_PROFILE_ENTRY, window.location.origin).href);
+            }}
+          >
+            Вход в веб-версию <span aria-hidden="true">↗</span>
+          </a>}
+        </strong>
+        {sessionKind !== "native" && !botUrl && (
+          botLinkFailed ? <p className="muted" role="status">Не удалось загрузить ссылку на бота.{" "}
+            <button className="secondary" type="button" onClick={() => setRetry(value => value + 1)}>Повторить</button>
+          </p> : <p className="muted" role="status">Загружаем ссылку на Telegram…</p>
+        )}
+        <p className="muted">{sessionKind === "native"
+          ? "Открой ROXY в браузере и войди через тот же Telegram-аккаунт."
+          : "Открой чат с ботом ROXY. Можно выйти из браузера, не выходя из Telegram."}</p>
       </div>
       {sessionKind === "cookie" ? <a className="secondary" href="/login?mode=link">Привязать способ входа</a> : null}
-      <button
-        className="secondary web-profile-logout"
-        type="button"
-        disabled={working}
-        aria-busy={working}
-        onClick={() => void logout()}
-      >
-        {working ? "Выходим…" : "Выйти из аккаунта"}
-      </button>
+      {sessionKind !== "native" ? (
+        <button type="button" className="secondary web-profile-logout" disabled={working} aria-busy={working} onClick={() => void signOut()}>
+          {working ? "Выходим…" : "Выйти из аккаунта"}
+        </button>
+      ) : null}
       {error ? <p className="web-profile-logout-error" role="alert">{error}</p> : null}
-    </div>
+    </section>
   );
 }

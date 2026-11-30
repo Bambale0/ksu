@@ -279,7 +279,7 @@ const toolsData=[
     ]
   }
 ];
-const loginVersion="a8bea458d311";
+const loginVersion="a3c7b0cf2b60";
 function buildPages(home,pageData,toolsData,loginVersion){
  const result={};
  const shell=home.match(/^(.*?)<main id="content">/s)?.[1],suffix=home.match(/<\/main>([\s\S]*)$/)?.[1];

@@ -1,5 +1,9 @@
 "use client";
 
+import { TrendCarousel } from "@/components/trend-carousel";
+
+import { TrendPreviewMedia } from "@/components/trend-preview-media";
+
 import { RoxyLoadingVideo } from "./roxy-loading-video";
 import { KlingReferenceFields } from "./kling-reference-fields";
 
@@ -7,7 +11,7 @@ import { assertUploadFileType } from "@/lib/upload-file-types";
 
 import { aspectRatioError, normalizeAspectRatioFields, normalizeAspectRatioValues } from "@/lib/aspect-ratio";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { generationFailureMessage, isGenerationMediaReady, isTerminalGeneration, subscribeToGenerationUpdates } from "@/lib/generation-delivery";
 import { SavedReferencePicker } from "@/lib/reference-memory";
@@ -37,7 +41,8 @@ import { RouteFeatureLoader } from "./route-feature-loader";
 import { TelegramChatConnection } from "./telegram-chat-connection";
 import { WebProfileLogout } from "./web-profile-logout";
 
-const ROUTES: Route[] = ["home", "feed", "catalog", "create", "history", "profile", "partners"];
+const AiChatScreen = lazy(() => import("./catalog-feature-hub").then(module => ({ default: module.AiChatScreen })));
+const ROUTES: Route[] = ["home", "feed", "catalog", "create", "ai-chat", "history", "profile", "partners"];
 const MODEL_KEY = "ksu-selected-model";
 const MEDIA_FILTER_KEY = "ksu-selected-media";
 const PROMO_SLIDES = [
@@ -748,6 +753,7 @@ export function RoxySocialApp() {
           window.location.assign(`/mini-app/trend/?id=${encodeURIComponent(trend.id)}`);
         }} />}
         {route === "create" && (models.length ? <CreateScreen key={createLaunch.nonce} launch={createLaunch} models={models} families={families} me={me} onBalance={refreshMe} onCreated={(item) => { setPreviewSurface("private"); setPreview(freshestPrivateGeneration(item, latestDelivery.current.get(item.id))); }} showToast={showToast} /> : <section className="screen"><ScreenHead kicker="Создание" title="Новая работа" /><ModelAvailability status={modelsStatus} onRetry={() => void loadModels()} /></section>)}
+        {route === "ai-chat" && <Suspense fallback={<section className="screen ai-chat-screen" role="status">Загружаю инструменты…</section>}><AiChatScreen /></Suspense>}
         {route === "history" && <HistoryScreen items={history} status={historyStatus} hasMore={historyHasMore} onRetry={() => void loadHistory(Boolean(historyRetryBefore), historyRetryBefore)} onMore={() => historyBefore && void loadHistory(true, historyBefore)} onPreview={(item) => { setPreviewSurface("private"); setPreview(freshestPrivateGeneration(item, latestDelivery.current.get(item.id))); }} />}
         {route === "profile" && <ProfileScreen me={me} avatar={avatar} stats={partnerStats} activePromo={activePromo} tab={profileTab} setTab={setProfileTab} works={profileWorks} publications={profilePublications} onPreview={(item, surface) => { setPreviewSurface(surface); setPreview(item); }} onWallet={openPayments} onCopy={async (value) => { if (await copyText(value)) showToast("Ссылка скопирована"); }} />}
         {route === "partners" && <PartnerScreen me={me} stats={partnerStats} rewards={partnerRewards} invitations={partnerInvites} onRefresh={() => void loadPartners()} showToast={showToast} />}
@@ -795,7 +801,21 @@ function CatalogScreen({ canonicalHome = false, models, families, trends, onCrea
   return <section className={canonicalHome ? "screen home-screen" : "screen"}><PromoCarousel onOpenPartners={onOpenPartners} /><ScreenHead kicker="Каталог" title="Тренды и модели" copy="Начните с готового сценария или выберите модель под свою идею." />
     <div className="segmented scrollable">{(["all", "image", "video", "audio"] as const).map((key) => <button key={key} type="button" className={media === key ? "active" : ""} onClick={() => setMedia(key)}>{key === "all" ? "Все" : key === "image" ? "Фото" : key === "video" ? "Видео" : "Музыка"}</button>)}</div>
     <SectionTitle kicker="Тренды" title="Готовые сценарии" />
-    <div className="model-grid">{filteredTrends.slice(0, 12).map((trend) => <button className="model-card" type="button" key={trend.id} onClick={() => void onRunTrend(trend)}><span className="model-icon"><Icon name={modelIcon(trend.media_type)}/></span><div><strong>{trend.title}</strong><small>{trend.description || trend.model?.title || "Тренд"}</small></div><span className="price-pill">{priceLabel(trend.cost_rox)}</span></button>)}</div>
+    <TrendCarousel className="ready-trend-rail" label="Готовые сценарии">
+      {filteredTrends.slice(0, 12).map((trend) => <button className="ready-trend-card" data-trend-launch="true" type="button" key={trend.id} onClick={() => void onRunTrend(trend)}>
+        {trend.preview_url ? <TrendPreviewMedia className="ready-trend-cover" mediaType={trend.media_type} url={trend.preview_url} thumbnailUrl={trend.preview_thumbnail_url} /> : null}
+        {trend.media_type === "video" ? <span className="ready-trend-video" aria-label="Видео"><Icon name={modelIcon(trend.media_type)} /></span> : null}
+        <span className="ready-trend-copy"><strong>{trend.title}</strong><span className="price-pill">{priceLabel(trend.cost_rox)}</span></span>
+      </button>)}
+    </TrendCarousel>
+    <style>{`
+      .ready-trend-rail{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(136px,43%,220px);gap:10px;min-width:0;overflow-x:auto;scroll-snap-type:x proximity;padding:3px}
+      .ready-trend-card{position:relative;isolation:isolate;display:flex;align-items:end;aspect-ratio:3/4;overflow:hidden;border:1px solid #554269;border-radius:18px;background:#20172b;color:white;text-align:left;padding:12px;scroll-snap-align:start}
+      .ready-trend-cover{position:absolute;inset:0;object-fit:cover;width:100%;height:100%;z-index:-2}
+      .ready-trend-card::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 25%,rgba(9,6,14,.96))}
+      .ready-trend-copy{display:grid;gap:8px;justify-items:start;overflow-wrap:anywhere}
+      .ready-trend-video{position:absolute;right:8px;top:8px;background:#191421;border-radius:9px;padding:6px}
+    `}</style>
     <SectionTitle kicker="Модели" title="Полный каталог" />
     <div className="model-grid">{filteredFamilies.map((family) => <button key={family.id} className="model-card" type="button" onClick={() => setFamilySheet(family)}><span className="model-icon"><Icon name={modelIcon(family.media_types?.[0])}/></span><div><strong>{family.title}</strong><small>{family.variant_count} вариантов</small></div><span className="price-pill">от {priceLabel(family.price_from_rox)}</span></button>)}</div>
     {familySheet && <FamilyVariantSheet family={familySheet} models={byId} selectedId="" onClose={() => setFamilySheet(null)} onChoose={(id) => { const model = byId.get(id); if (model) onCreate(model); setFamilySheet(null); }} />}
@@ -1009,7 +1029,7 @@ function FamilyVariantSheet({ family, models, selectedId, onClose, onChoose }: {
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
-  return <div className="sheet-backdrop" role="presentation" onClick={onClose}><section ref={dialogRef} tabIndex={-1} className="bottom-sheet" role="dialog" aria-modal="true" aria-label={family.title} onClick={(event) => event.stopPropagation()}><div className="sheet-head"><div><span className="kicker">Модель</span><h2>{family.title}</h2></div><button className="icon-button" type="button" onClick={onClose} aria-label="Закрыть"><Icon name="close"/></button></div><div className="variant-list">{family.variants.map((variant) => { const model = models.get(variant.id); const active = variant.id === selectedId; return <button key={variant.id} className={`variant-row${active ? " active" : ""}`} type="button" onClick={() => model && onChoose(model.id)} disabled={!model}><span className="variant-badge">{variant.badge || (variant.recommended ? "TOP" : variant.version || "AI")}</span><span><strong>{variant.version || variant.title}</strong><small>{variant.description || variant.title}</small></span><span className="price-pill">{priceLabel(variant.price_rox)}</span></button>; })}</div></section></div>;
+  return <div className="sheet-backdrop" role="presentation" onClick={onClose}><section ref={dialogRef} tabIndex={-1} className="bottom-sheet" role="dialog" aria-modal="true" aria-label={family.title} onClick={(event) => event.stopPropagation()}><div className="sheet-head"><div><span className="kicker">Модель</span><h2>{family.title}</h2></div><button className="icon-button" type="button" onClick={onClose} aria-label="Закрыть"><Icon name="close"/></button></div><div className="variant-list">{family.variants.map((variant) => { const model = models.get(variant.id); const active = variant.id === selectedId; return <button key={variant.id} className={`variant-row${active ? " active" : ""}`} type="button" onClick={() => model && onChoose(model.id)} disabled={!model}><span className="variant-badge">{variant.badge || (variant.recommended ? "TOP" : variant.version || "AI")}</span><span><strong>{variant.version || variant.title}</strong><small>{variant.description || variant.title}</small>{model?.retail_price_tiers && Object.entries(model.retail_price_tiers).flatMap(([key, tiers]) => Object.entries(tiers).map(([label, value]) => `${key === "by_quality" ? label.toUpperCase() : label}: ${priceLabel(value)}`)).length > 0 ? <small>{Object.entries(model.retail_price_tiers).flatMap(([key, tiers]) => Object.entries(tiers).map(([label, value]) => `${key === "by_quality" ? label.toUpperCase() : label}: ${priceLabel(value)}`)).join(" · ")}</small> : null}</span><span className="price-pill">{model?.retail_price_tiers && Object.values(model.retail_price_tiers).some(tiers => Object.values(tiers).some(value => Number(value) !== Number(variant.price_rox))) ? "от " : ""}{priceLabel(variant.price_rox)}</span></button>; })}</div></section></div>;
 }
 
 function DynamicField({ field, value, onChange, onUpload, onBusyChange }: { field: UiField; value: unknown; onChange: (value: unknown) => void; onUpload: (files: File[]) => Promise<void>; onBusyChange?: (busy: boolean) => void }) {
@@ -1124,7 +1144,7 @@ function WalletSheet({ me, onClose, onRefresh, showToast }: { me: Me | null; onC
 }
 
 function BottomNav({ route, onNavigate }: { route: Route; onNavigate: (route: Route) => void }) {
-  const menu: Array<[Route, IconName, string, string?]> = [["home", "catalog", "Каталог", "catalog"], ["feed", "heart", "Лента"], ["create", "create", "Создать"], ["partners", "share", "Партнёры"], ["profile", "profile", "Профиль"]];
+  const menu: Array<[Route, IconName, string, string?]> = [["home", "catalog", "Каталог", "catalog"], ["feed", "heart", "Лента"], ["create", "create", "Создать"], ["ai-chat", "comment", "ИИ ЧАТ"], ["partners", "share", "Партнёры"], ["profile", "profile", "Профиль"]];
   return <nav className="bottom-nav" aria-label="Основная навигация">{menu.map(([key, icon, label, customerRoute]) => <button type="button" key={key} data-roxy-customer-route={customerRoute || key} className={`${route === key ? "active " : ""}${key === "create" ? "central" : ""}`} onClick={() => onNavigate(key)} aria-current={route === key ? "page" : undefined}><span><Icon name={icon}/></span><small>{label}</small></button>)}</nav>;
 }
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { TrendCarousel } from "@/components/trend-carousel";
+
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -48,10 +50,39 @@ function price(trend: TrendItem): string {
     : `${trend.cost_rox} ROX`;
 }
 
+function CollectionRail({ folder, open }: { folder: TrendCollection; open: () => void }) {
+  const node = useRef<HTMLElement>(null);
+  const [items, setItems] = useState<TrendItem[]>([]);
+  useEffect(() => {
+    if (!node.current) return;
+    let active = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      void trendCollectionsApi.items(folder.id).then(result => {
+        if (active) setItems((result.items || []).slice(0, 8));
+      }).catch(() => { /* The full collection remains accessible. */ });
+    });
+    observer.observe(node.current);
+    return () => { active = false; observer.disconnect(); };
+  }, [folder.id]);
+  return <section className="template-rail" ref={node} aria-label={folder.title}>
+    <header><h3>{folder.title}</h3><button className="home-trend-folders-back" type="button" onClick={open} aria-label={`Все шаблоны: ${folder.title}`}>Все</button></header>
+    {items.length ? <TrendCarousel className="template-rail-track" label={`Шаблоны категории ${folder.title}`}>{items.map(trend => (
+      <a key={trend.id} className="template-rail-card" href={`/mini-app/trend/?id=${encodeURIComponent(trend.id)}`}>
+        {trend.preview_url ? <TrendPreviewMedia className="home-trend-folder-media" mediaType={trend.media_type} url={trend.preview_url} thumbnailUrl={trend.preview_thumbnail_url} /> : null}
+        {trend.media_type === "video" ? <span className="template-rail-video">Видео</span> : null}
+        <strong>{trend.title}</strong>
+      </a>
+    ))}</TrendCarousel> : null}
+  </section>;
+}
+
 export function CatalogTrendFolders() {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [collections, setCollections] = useState<TrendCollection[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const [showFolders, setShowFolders] = useState(false);
   const [mediaType, setMediaType] = useState<"image" | "video">("image");
   const [items, setItems] = useState<TrendItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -129,6 +160,15 @@ export function CatalogTrendFolders() {
       <style>{`
         #roxy-catalog-trend-folders{margin:0 0 24px;min-width:0}
         .catalog-trend-folders{display:grid;gap:13px;margin:2px 0 26px;min-width:0}
+        .template-rail{min-width:0;display:grid;gap:10px;margin:8px 0}
+        .template-rail header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+        .template-rail h3{margin:0;color:#e2b5ff;font-size:20px;overflow-wrap:anywhere}
+        .template-rail-track{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(126px,42%,220px);gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:3px}
+        .template-rail-card{position:relative;isolation:isolate;display:flex;align-items:end;aspect-ratio:3/4;overflow:hidden;border-radius:18px;border:1px solid #51405e;background:#1a1222;color:white;text-decoration:none;scroll-snap-align:start;padding:12px}
+        .template-rail-card::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 45%,rgba(8,5,12,.94))}
+        .template-rail-card .home-trend-folder-media{z-index:-2}
+        .template-rail-card strong{overflow-wrap:anywhere}
+        .template-rail-video{position:absolute;top:8px;right:8px;background:#17131d;border-radius:8px;padding:4px 7px;font-size:11px}
         .catalog-trend-folders.is-open{position:fixed;z-index:70;inset:0 0 calc(92px + var(--tg-safe-bottom)) 0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;margin:0;padding:calc(18px + var(--tg-safe-top)) max(14px,var(--tg-safe-right)) 28px max(14px,var(--tg-safe-left));background:#0b0b10;align-content:start;-webkit-overflow-scrolling:touch}
         .catalog-trend-folders .home-trend-folders-head{display:flex;align-items:end;justify-content:space-between;gap:12px}
         .catalog-trend-folders .home-trend-folders-copy{display:grid;gap:4px;min-width:0}
@@ -137,7 +177,7 @@ export function CatalogTrendFolders() {
         .catalog-trend-folders .home-trend-folders-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
         .catalog-trend-folders .home-trend-folders-back{border:1px solid rgba(255,255,255,.11);background:#17131d;color:#fff;border-radius:999px;padding:8px 11px;font-weight:850;flex-shrink:0}
         .catalog-trend-folders .home-trend-folders-admin{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-height:0}
-        .catalog-trend-folders .home-trend-folder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+        .catalog-trend-folders .home-trend-folder-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
         .catalog-trend-folders .home-trend-folder{position:relative;min-height:158px;overflow:hidden;border:1px solid rgba(190,117,255,.24);border-radius:23px;background:radial-gradient(circle at 80% 12%,rgba(170,74,255,.2),transparent 42%),linear-gradient(145deg,#15101e,#09070d);color:#fff;padding:0;text-align:left;box-shadow:0 16px 38px rgba(0,0,0,.2)}
         .catalog-trend-folders .home-trend-folder-preview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.52}
         .catalog-trend-folders .home-trend-folder::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,3,9,.06),rgba(5,3,9,.9))}
@@ -159,7 +199,7 @@ export function CatalogTrendFolders() {
         .catalog-trend-folders .home-trend-folder-item-copy small{color:rgba(255,255,255,.72);font-size:11px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
         .catalog-trend-folders .home-trend-folders-empty{padding:17px;border:1px dashed rgba(190,130,255,.26);border-radius:20px;color:var(--muted);background:rgba(16,12,22,.72)}
         .catalog-trend-folders .home-trend-folders-error{padding:11px 13px;border-radius:14px;background:rgba(255,80,120,.1);color:#ffc6d3}
-        @media(min-width:720px){.catalog-trend-folders .home-trend-folder-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+        
       `}</style>
       {selected ? <div className="home-trend-folders-head">
         <div className="home-trend-folders-copy">
@@ -175,7 +215,12 @@ export function CatalogTrendFolders() {
         <TrendCategoryAdmin onChanged={refreshCollections} />
       </div>}
       {error ? <div className="home-trend-folders-error" role="alert">{error}</div> : null}
-      {!selected ? loading ? <div className="home-trend-folders-empty">Загружаю категории…</div> : collections.length ? <div className="home-trend-folder-grid">
+      {!selected ? loading ? <div className="home-trend-folders-empty">Загружаю категории…</div> : collections.length ? <>
+        <button className="primary wide" type="button" aria-expanded={showFolders} onClick={() => setShowFolders(current => !current)}>{showFolders ? "Свернуть список категорий" : "Посмотреть все шаблоны"}</button>
+        {!showFolders ? collections.map(folder => <CollectionRail key={folder.id} folder={folder} open={() => {
+          setSelectedId(folder.id);
+          setMediaType(!folder.photo_count && folder.video_count ? "video" : "image");
+        }} />) : <div className="home-trend-folder-grid">
         {collections.map((folder) => <button className="home-trend-folder" type="button" key={folder.id} onClick={() => {
           haptic("light");
           setSelectedId(folder.id);
@@ -188,7 +233,7 @@ export function CatalogTrendFolders() {
             <span className="home-trend-folder-meta"><span>{countLabel(Number(folder.item_count || 0))}</span><span>Фото {folder.photo_count || 0}</span><span>Видео {folder.video_count || 0}</span></span>
           </span>
         </button>)}
-      </div> : <div className="home-trend-folders-empty">Категории скоро появятся здесь.</div> : <>
+      </div>}</> : <div className="home-trend-folders-empty">Категории скоро появятся здесь.</div> : <>
         <div className="home-trend-folder-tabs" role="tablist" aria-label="Тип шаблона">
           <button className={mediaType === "image" ? "active" : ""} role="tab" aria-selected={mediaType === "image"} type="button" onClick={() => setMediaType("image")}>Фото · {selected.photo_count || 0}</button>
           <button className={mediaType === "video" ? "active" : ""} role="tab" aria-selected={mediaType === "video"} type="button" onClick={() => setMediaType("video")}>Видео · {selected.video_count || 0}</button>

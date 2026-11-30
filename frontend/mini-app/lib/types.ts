@@ -108,6 +108,7 @@ export type GenerationModel = {
   };
   admin_free?: boolean;
   retail_price_rox?: string;
+  retail_price_tiers?: Partial<Record<"by_mode" | "by_quality" | "by_resolution", Record<string, string>>>;
 };
 
 export type GenerationModelVariant = Pick<GenerationModel, "id" | "title" | "operation" | "media_type" | "price_rox" | "price_credits" | "price_rub" | "retail_price_rox" | "ui_schema"> & {
@@ -304,6 +305,7 @@ export type TrendQualityOption = {
   admin_free?: boolean;
   billing_seconds?: number | null;
   default?: boolean;
+  requires_no_image_references?: boolean;
 };
 
 export type TrendItem = {
@@ -452,4 +454,4 @@ export type Draft = {
   quantity?: number;
 };
 
-export type Route = "home" | "feed" | "catalog" | "create" | "history" | "profile" | "partners";
+export type Route = "home" | "feed" | "catalog" | "create" | "history" | "profile" | "partners" | "ai-chat";

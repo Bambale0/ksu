@@ -51,7 +51,7 @@ The run request accepts only customer-owned inputs that the public trend contrac
 }
 ```
 
-The browser cannot choose or override the model, hidden prompt, provider route/settings, duration, price or arbitrary recipe fields. Resolution is restricted to server-published quality options. Aspect ratio is restricted to fixed values from the selected model's authoritative UI contract; `auto` and `adaptive` are not offered by the Trend launcher. When a model exposes fixed aspect ratios, `aspect_ratio` is mandatory at run time and a missing or unsupported value is rejected with HTTP 422 before generation/billing. User reference URLs must be HTTP(S); browser-local `blob:` and `data:` URLs are rejected.
+The browser cannot choose or override the model, hidden prompt, provider route/settings, duration, price or arbitrary recipe fields. Resolution is restricted to server-published quality options. For image models advertising native K-resolution choices (including Nano Banana Pro and Nano Banana 2), the launcher displays the available 1K/2K/4K tiers with server-authoritative account-specific prices and sends the selected resolution on run. Image tiers are priced on the trend detail endpoint, not for every list/collection/landing preview. WAN 2.7 Image Pro exposes 4K only without input images; optional reference uploads remove that tier from the current selection, and the run endpoint validates the actual reference context. Models without such a setting retain their existing contract; pinned video and sequential workflows are unchanged. Aspect ratio is restricted to fixed values from the selected model's authoritative UI contract; `auto` and `adaptive` are not offered by the Trend launcher. When a model exposes fixed aspect ratios, `aspect_ratio` is mandatory at run time and a missing or unsupported value is rejected with HTTP 422 before generation/billing. User reference URLs must be HTTP(S); browser-local `blob:` and `data:` URLs are rejected.
 
 The public trend DTO exposes only presentation data, safe model identity, authoritative current price, reference requirements, user-field schema, `aspect_ratio_options`, optional quality options, usage counter and the flags `prompt_hidden=true` / `prompt_actions_allowed=false`. It never serializes the curated prompt or provider parameters.
 
@@ -116,6 +116,8 @@ No Alembic migration is required for this epic because the existing `admin_trend
 
 
 ## Template categories
+
+On the canonical Home/Catalog surface, every category occupies its own full-width section on mobile and desktop. The compact cover header retains the category description and counters and opens the complete category via “Все”. Nonempty categories load at most eight mixed photo/video template previews when their horizontal rail enters the viewport. The previews link to the canonical trend launcher and reuse lazy media loading; a preview request failure does not block the full category. The alternate catalog's expanded category list also uses one column. The gallery inside an opened category retains its existing two-column photo/video layout.
 
 Template categories are stored relationally:
 
@@ -183,3 +185,7 @@ asset and request IDs; a rolled-back deletion produces no success event.
 ## Required photo -> video workflows
 
 Selected templates may use a validated v2 two-stage recipe. The legacy v1 run endpoint cannot bypass the required prepared photo. Owner runs, explicit per-step pricing/consent, private media and all API/rollout contracts are described in [TREND_PHOTO_VIDEO_WORKFLOWS.md](TREND_PHOTO_VIDEO_WORKFLOWS.md). Ordinary v1 templates keep the contract above.
+
+## Direct editing from live trends
+
+Administrators can use the left-hand **Ред.** button on a live trend card to open its existing full editor. Adding a matching category hashtag to tags, title or description and saving routes an automatically assigned or unassigned trend via the existing server assignment contract. Explicit manual assignments take precedence. The live rail and category lists refresh after a successful save, without reloading the application. Non-admin users do not receive editing controls or privileged recipe data.
