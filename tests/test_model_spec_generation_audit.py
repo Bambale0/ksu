@@ -6,9 +6,9 @@ from app.services.generations import GenerationService
 
 
 @pytest.mark.asyncio
-async def test_auto_routing_strips_fields_unknown_to_resolved_provider_spec() -> None:
+async def test_auto_routing_strips_fields_unknown_to_resolved_provider_spec(empty_reference_session) -> None:
     spec, clean, _cost, _seconds, _unit = await GenerationService.prepare_request(
-        object(),
+        empty_reference_session,
         model_id="nano-banana",
         prompt="edit the portrait",
         parameters={

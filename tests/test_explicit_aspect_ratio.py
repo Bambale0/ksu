@@ -165,21 +165,25 @@ async def test_seedance_technical_adaptive_semantics_are_preserved(model_id: str
 
 
 async def test_kling_frame_ratio_stays_omitted_and_explicit_ratio_stays_invalid() -> None:
+    # The fixture URL is not a registered template image; model validation still
+    # performs the real reference-size lookup through its SQLAlchemy session seam.
+    session = SimpleNamespace(scalars=AsyncMock(return_value=SimpleNamespace(all=lambda: [])))
     parameters = {"duration": 5, "mode": "pro", "image_urls": ["https://cdn.example/image.jpg"]}
     _spec, clean, *_ = await GenerationService.prepare_request(
-        object(), model_id="kling-3.0", prompt="Animate", parameters=parameters,
+        session, model_id="kling-3.0", prompt="Animate", parameters=parameters,
     )
     assert "aspect_ratio" not in clean
     with pytest.raises(InvalidModelParametersError, match="aspect_ratio must be omitted"):
         await GenerationService.prepare_request(
-            object(), model_id="kling-3.0", prompt="Animate",
+            session, model_id="kling-3.0", prompt="Animate",
             parameters={**parameters, "aspect_ratio": "16:9"},
         )
 
 
 async def test_seedance_frame_alias_keeps_current_multimodal_routing_and_fixed_ratio() -> None:
+    session = SimpleNamespace(scalars=AsyncMock(return_value=SimpleNamespace(all=lambda: [])))
     _spec, clean, *_ = await GenerationService.prepare_request(
-        object(), model_id="seedance-2.5", prompt="Animate @Image1",
+        session, model_id="seedance-2.5", prompt="Animate @Image1",
         parameters={"duration": 5, "aspect_ratio": "9:16", "first_frame_url": "https://cdn.example/image.jpg"},
     )
     assert clean["aspect_ratio"] == "9:16"
@@ -482,9 +486,9 @@ async def test_grok_text_route_rejects_unsupported_ratio_before_billing_or_outbo
     outbox.assert_not_called()
 
 
-async def test_grok_i2i_with_reference_keeps_image_contract_unchanged() -> None:
+async def test_grok_i2i_with_reference_keeps_image_contract_unchanged(empty_reference_session) -> None:
     spec, clean, cost, *_ = await GenerationService.prepare_request(
-        object(),
+        empty_reference_session,
         model_id="grok-image-i2i",
         prompt="Change the background",
         parameters={"image_urls": ["https://example.test/reference.png"]},

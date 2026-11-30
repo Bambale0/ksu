@@ -119,10 +119,10 @@ def test_kling4_named_element_image1_takes_precedence_over_compact_alias():
 
 
 @pytest.mark.asyncio
-async def test_kling4_quote_accepts_compact_image_tag_without_changing_admin_tariff(monkeypatch):
+async def test_kling4_quote_accepts_compact_image_tag_without_changing_admin_tariff(monkeypatch, empty_reference_session):
     monkeypatch.setattr(settings, "generation_pricing_json", '{"kling-4.0":{"per_second":30}}')
     spec, clean, cost, seconds, unit_price = await GenerationService.prepare_request(
-        None, model_id=REFERENCE, prompt="@image1. Preserve identity",
+        empty_reference_session, model_id=REFERENCE, prompt="@image1. Preserve identity",
         parameters={"duration": 5, "image_urls": ["https://cdn.example/a.png"]},
     )
     assert spec.id == REFERENCE

@@ -111,9 +111,9 @@ def test_nano_banana_2_lite_exposes_current_reference_upload_limits() -> None:
 
 
 @pytest.mark.asyncio
-async def test_generation_pipeline_normalizes_seedance_hybrid_reference_mode() -> None:
+async def test_generation_pipeline_normalizes_seedance_hybrid_reference_mode(empty_reference_session) -> None:
     _spec, clean, _cost, seconds, _unit = await GenerationService.prepare_request(
-        object(),  # no DB access is required for this model before validation
+        empty_reference_session,
         model_id="seedance-2.0",
         prompt="keep the subject consistent",
         parameters={
