@@ -13,6 +13,7 @@ async function installStickyTelegram(page, startParam) {
         initData: 'query_id=standalone-back&hash=test',
         initDataUnsafe: { user: { id: 999, first_name: 'Viewer' }, start_param: payload },
         ready() {}, expand() {}, close() {}, onEvent() {}, offEvent() {},
+        openLink(url) { window.__lastOpenedLink = url; },
         BackButton: {
           show() {}, hide() {},
           onClick(callback) { window.__telegramBackHandler = callback; },
@@ -135,7 +136,12 @@ test('shared standalone Balance opens payments instead of the profile', async ({
   await expect(page.getByText('Лента ROXY')).toBeVisible();
   await expect(page.locator('.balance-button')).toContainText('100 ROX');
 
+  const sourceUrl = page.url();
   await page.locator('.balance-button').click();
+  await expect.poll(() => page.evaluate(() => window.__lastOpenedLink)).toBe(new URL('/login?section=payments', sourceUrl).href);
+  await expect(page).toHaveURL(sourceUrl);
+  // Verify the payment surface independently of the mocked native handoff.
+  await page.goto('/mini-app/payments/');
 
   await expect(page).toHaveURL(/\/mini-app\/payments\//);
   await expect(page.getByRole('heading', { name: 'Пополнения ROX' })).toBeVisible();

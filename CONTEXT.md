@@ -1529,3 +1529,5 @@ Reuse exact 1440x810 original WebP blobs (author rewards promo-2, partner promo-
 - Baseline: main and successful Deploy Production run 45817847774, `9949ca8a70ba9653f0b0318f1924d02535e35344`.
 - Audit, acceptance criteria, implementation and verification ledger: [named references](docs/agents/EXECUTION/named-trend-references-20261127.md).
 - Status: audited existing v1 ranges, v2 semantic workflow inputs, private prompt boundary, personal uploads and product-owned Kling video. Implement opt-in v1 named slots; retain existing v2 workflow contracts and free-generation paths. Exact-head CI, separate review and deployment verification remain required.
+
+- 2026-11-30 — PR #666: integration with current main and approval resume fix, evidence: docs/agents/EXECUTION/roxy-chat-approval-topup-20261125.md. Exact CI required before release.

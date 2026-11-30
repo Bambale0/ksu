@@ -153,7 +153,7 @@ async function mockApi(page, { onboarding = false, bootDelay = 0 } = {}) {
         initData: 'query_id=e2e&hash=test',
         initDataUnsafe: { user: { id: 777, first_name: 'QA', username: 'qa_user' } },
         ready() {}, expand() {}, close() {}, onEvent() {}, offEvent() {},
-        openLink() {},
+        openLink(url) { window.__lastOpenedLink = url; },
         BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
         HapticFeedback: { impactOccurred() {}, notificationOccurred() {}, selectionChanged() {} },
       },
@@ -287,7 +287,12 @@ for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await mockApi(page);
     await page.goto('/mini-app/?route=home');
+    const sourceUrl = page.url();
     await page.locator('.balance-button').click();
+    await expect.poll(() => page.evaluate(() => window.__lastOpenedLink)).toBe(new URL('/login?section=payments', sourceUrl).href);
+    await expect(page).toHaveURL(sourceUrl);
+    // Verify the payment surface independently of the mocked native handoff.
+    await page.goto('/mini-app/payments/');
     await expect(page).toHaveURL(/\/mini-app\/payments\//);
     await expect(page.getByRole('button', { name: 'Lava Top · резерв', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ЮKassa', exact: true })).toHaveClass(/active/);

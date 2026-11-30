@@ -47,7 +47,7 @@ async function installTelegram(page) {
       WebApp: {
         initData: 'query_id=e2e&hash=test',
         initDataUnsafe: { user: { id: 777, first_name: 'QA', username: 'qa_user' } },
-        ready() {}, expand() {}, close() {}, onEvent() {}, offEvent() {}, openLink() {},
+        ready() {}, expand() {}, close() {}, onEvent() {}, offEvent() {}, openLink(url) { window.__lastOpenedLink = url; },
         BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
         HapticFeedback: { impactOccurred() {}, notificationOccurred() {}, selectionChanged() {} },
       },
@@ -194,8 +194,10 @@ test('promo activation grants no ROX and only unlocks payment bonus eligibility'
   await expect(page.getByText(/ROX начислены при регистрации/)).toHaveCount(0);
   await expect(page.getByText(/ROX от/)).toHaveCount(0);
   await expect(page.getByText(/Бонус пакета начислится только после успешной оплаты/)).toBeVisible();
+  const sourceUrl = page.url();
   await page.getByRole('button', { name: 'Перейти к пополнению' }).click();
-  await expect(page).toHaveURL(/\/mini-app\/payments\//);
+  await expect.poll(() => page.evaluate(() => window.__lastOpenedLink)).toBe(new URL('/login?section=payments', sourceUrl).href);
+  await expect(page).toHaveURL(sourceUrl);
 });
 
 test('notifications can be marked read in the customer center', async ({ page }) => {

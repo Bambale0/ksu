@@ -124,6 +124,14 @@ test('browser profile opens the configured bot chat and preserves the session', 
   expect(await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)).initData,STORAGE_KEY)).toBe(BROWSER_TOKEN);
 });
 
+
+test('native balance opens website login for topup, not embedded checkout',async({page})=>{
+  await openWebProfile(page,{native:true});
+  await page.locator('.balance-button').first().click();
+  expect(await page.evaluate(()=>window.__qaOpenedWebUrl)).toBe(new URL('/login?section=payments',page.url()).href);
+  await expect(page).toHaveURL(/\/mini-app\/\?route=profile/);
+});
+
 test('invalid bot configuration cannot create an unsafe link or hide logout',async({page})=>{
   await openWebProfile(page,{botUsername:'https://example.invalid'});
   await expect(page.getByText('Не удалось загрузить ссылку на бота.')).toBeVisible();

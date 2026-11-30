@@ -24,7 +24,7 @@ async function mockApi(page, { paymentsFail = false, payments = [], disabledProm
       WebApp: {
         initData: 'query_id=e2e&hash=test',
         initDataUnsafe: { user: { id: 777, first_name: 'QA', username: 'qa_user' } },
-        ready() {}, expand() {}, close() {}, onEvent() {}, offEvent() {}, openLink() {}, openTelegramLink() {},
+        ready() {}, expand() {}, close() {}, onEvent() {}, offEvent() {}, openLink(url) { window.__lastOpenedLink = url; }, openTelegramLink() {},
         BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
         HapticFeedback: { impactOccurred() {}, notificationOccurred() {}, selectionChanged() {} },
       },
@@ -153,7 +153,12 @@ test('quick wallet shows exact package ROX without automatic bonuses', async ({ 
   await page.goto('/mini-app/?route=profile');
   await expect(page.locator('.profile-screen')).toBeVisible();
 
+  const sourceUrl = page.url();
   await page.locator('button.balance-button').click();
+  await expect.poll(() => page.evaluate(() => window.__lastOpenedLink)).toBe(new URL('/login?section=payments', sourceUrl).href);
+  await expect(page).toHaveURL(sourceUrl);
+  // Verify the payment surface independently of the mocked native handoff.
+  await page.goto('/mini-app/payments/');
   await expect(page).toHaveURL(/\/mini-app\/payments\//);
   await expect(page.getByRole('button', { name: 'Lava Top · резерв', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ЮKassa', exact: true })).toHaveClass(/active/);
@@ -175,7 +180,12 @@ test('quick wallet keeps YooKassa primary with Lava reserve and CryptoBot availa
   });
   await mockApi(page);
   await page.goto('/mini-app/?route=profile');
+  const sourceUrl = page.url();
   await page.locator('button.balance-button').click();
+  await expect.poll(() => page.evaluate(() => window.__lastOpenedLink)).toBe(new URL('/login?section=payments', sourceUrl).href);
+  await expect(page).toHaveURL(sourceUrl);
+  // Verify the payment surface independently of the mocked native handoff.
+  await page.goto('/mini-app/payments/');
   await expect(page).toHaveURL(/\/mini-app\/payments\//);
 
   await expect(page.getByRole('button', { name: 'ЮKassa', exact: true })).toHaveClass(/active/);
