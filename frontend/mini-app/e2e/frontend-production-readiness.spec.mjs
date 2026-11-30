@@ -87,6 +87,8 @@ test('settings never exposes editable defaults before preferences load and can r
   await mockMe(page);
   allowExpected503ResourceError(page);
   let attempts = 0;
+  let releaseFirstLoad;
+  const firstLoadGate = new Promise((resolve) => { releaseFirstLoad = resolve; });
   await page.route('**/api/v1/me/preferences', async (route) => {
     if (route.request().method() !== 'GET') {
       return json(route, {
@@ -98,7 +100,8 @@ test('settings never exposes editable defaults before preferences load and can r
     }
     attempts += 1;
     if (attempts === 1) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      // Keep the first response pending until loading-state assertions finish.
+      await firstLoadGate;
       return json(route, { detail: 'internal preference storage exploded' }, 503);
     }
     return json(route, {
@@ -109,9 +112,14 @@ test('settings never exposes editable defaults before preferences load and can r
     });
   });
 
-  await page.goto('/mini-app/settings/');
-  await expect(page.getByText('Загружаем настройки…')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Сохранить' })).toBeDisabled();
+  try {
+    await page.goto('/mini-app/settings/');
+    await expect.poll(() => attempts).toBe(1);
+    await expect(page.getByText('Загружаем настройки…')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Сохранить' })).toBeDisabled();
+  } finally {
+    releaseFirstLoad();
+  }
 
   await expect(userAlert(page)).toContainText('Сервис временно недоступен');
   await expect(userAlert(page)).not.toContainText('internal preference storage exploded');
