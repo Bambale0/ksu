@@ -180,3 +180,17 @@ test('Telegram chat rejection never creates a session',async({page})=>{
   expect(await page.evaluate(()=>sessionStorage.getItem('__roxy_browser_init_data_v1'))).toBeNull();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test('chat approval restores the requested same-origin route and consumes its resume marker',async({page})=>{
+  const ticket={status:'approved',url:'https://t.me/RoxyTestBot?start=auth_'+ 'c'.repeat(43),code:'123456',expires_in:300,purpose:'studio'};
+  const destination='/mini-app/?route=history&startapp=ref_777';
+  await page.addInitScript(({destination})=>{
+    if(location.pathname==='/login') sessionStorage.setItem('__roxy_browser_resume_v1',destination);
+  },{destination});
+  await page.route('**/api/v1/browser-auth/approval/status',route=>route.fulfill({json:ticket}));
+  await page.route('**/api/v1/browser-auth/approval/claim',route=>route.fulfill({json:{ok:true,init_data:'query_id=browser-approval&hash=fixture',expires_in:86400,purpose:'studio'}}));
+  await page.route('**/mini-app/?route=history&startapp=ref_777',route=>route.fulfill({contentType:'text/html',body:'<h1>История</h1>'}));
+  await page.goto('/login?resume=1');
+  await expect(page).toHaveURL(new RegExp('/mini-app/\\?route=history&startapp=ref_777$'));
+  expect(await page.evaluate(()=>sessionStorage.getItem('__roxy_browser_resume_v1'))).toBeNull();
+});

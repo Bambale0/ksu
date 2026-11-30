@@ -86,10 +86,20 @@ const adsTrend = {
   },
 };
 
-async function mockAdminHome(page, { meFailures = 0, meFailureWindowMs = 0 } = {}) {
+async function mockAdminHome(page, { meFailures = 0, meFailureWindowMs = 0, liveRoot = false } = {}) {
+  const rootTrend = { ...adsTrend, collection_id: 'trends', payload: {
+    ...adsTrend.payload, preview_url: 'https://cdn.example.invalid/ads.jpg', tags: ['trend'],
+    input_mode: 'text', min_references: 0, max_references: 0, parameters: {},
+  } };
+  const publicRoot = () => ({
+    id: rootTrend.id, title: rootTrend.title, description: rootTrend.payload.description,
+    media_type: 'image', model: { id: model.id, title: model.title, family: model.family },
+    cost_rox: '15.00', reference_requirements: { kind: 'none', min: 0, max: 0 },
+    prompt_hidden: true, prompt_actions_allowed: false,
+  });
   const state = {
     categories: [systemCategory, ugcCategory, adsCategory],
-    assignments: { trend_ugc: 'ugc', trend_ads: 'ads' },
+    assignments: liveRoot ? { trend_ugc: 'ugc' } : { trend_ugc: 'ugc', trend_ads: 'ads' },
     createdBody: null,
     updatedTrendBody: null,
     meCalls: 0,
@@ -125,8 +135,21 @@ async function mockAdminHome(page, { meFailures = 0, meFailureWindowMs = 0 } = {
     }
     if (path === '/api/v1/generations') return json({ items: [], has_more: false, next_before: null });
     if (path === '/api/v1/feed') return json({ items: [] });
-    if (path === '/api/v1/trends') return json({ items: [] });
-    if (path === '/api/v1/trends/manage') return json({ items: [ugcTrend, adsTrend], models: [model] });
+    if (path === '/api/v1/trends') return json({ items: liveRoot && !state.assignments.trend_ads ? [publicRoot()] : [] });
+    if (path === '/api/v1/trends/manage') return json({ items: [ugcTrend, liveRoot ? rootTrend : adsTrend], models: [model] });
+    if (liveRoot && path === '/api/v1/trends/manage/trend_ads' && method === 'PATCH') {
+      state.updatedTrendBody = request.postDataJSON();
+      Object.assign(rootTrend, state.updatedTrendBody);
+      if (rootTrend.payload.tags.includes('реклама')) {
+        state.assignments.trend_ads = 'ads';
+        rootTrend.collection_id = 'ads';
+      }
+      return json(rootTrend);
+    }
+    if (liveRoot && path === '/api/v1/trend-collections/ads/items') return json({
+      collection: adsCategory,
+      items: state.assignments.trend_ads === 'ads' ? [publicRoot()] : [],
+    });
     if (path === '/api/v1/trends/manage/trend_ugc' && method === 'PATCH') {
       state.updatedTrendBody = request.postDataJSON();
       return json({ ...ugcTrend, ...state.updatedTrendBody });
@@ -356,3 +379,72 @@ for (const editor of ['existing', 'new']) {
     });
   }
 }
+
+
+test('admin searches ready templates and opens full editor of an existing material', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const state = await mockAdminHome(page);
+  await page.goto('/mini-app/?route=home');
+  await page.locator('#roxy-home-trend-folders').getByRole('button',{name:'Шаблоны',exact:true}).click();
+  const manager = page.getByRole('dialog',{name:'Управление готовыми шаблонами'});
+  await manager.getByLabel('Поиск готовых шаблонов').fill('РАСПАКОВКА');
+  await expect(manager.getByTestId('trend-admin-item-trend_ugc')).toBeVisible();
+  await expect(manager.getByTestId('trend-admin-item-trend_ads')).toHaveCount(0);
+  await manager.getByTestId('trend-admin-full-edit-trend_ugc').click();
+  const editor = page.getByRole('dialog',{name:'Редактировать тренд',exact:true});
+  await expect(editor).toBeVisible();
+  await expect(editor.getByLabel('Название',{exact:true})).toHaveValue(ugcTrend.title);
+  await expect(editor.getByPlaceholder('Инструкция для модели. Пользователь её не увидит.')).toHaveValue(ugcTrend.payload.prompt);
+  await editor.getByLabel('Название',{exact:true}).fill('Новый UGC');
+  await editor.getByPlaceholder('Инструкция для модели. Пользователь её не увидит.').fill('New prompt');
+  await editor.locator('input[type=url]').first().fill('https://example.invalid/ugc.mp4');
+  await editor.getByRole('button',{name:'Сохранить',exact:true}).click();
+  await expect.poll(()=>state.updatedTrendBody?.title).toBe('Новый UGC');
+  expect(state.updatedTrendBody.payload.prompt).toBe('New prompt');
+});
+
+
+test('admin edits a live trend directly from the left control and routes it by hashtag', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = await mockAdminHome(page, { liveRoot: true });
+  await page.goto('/mini-app/?route=home');
+  await expect(page.getByRole('button', { name: 'Управлять трендами' })).toBeVisible();
+  const card = page.locator('#roxy-home-live-trends .live-trend-card');
+  await expect(card).toHaveCount(1);
+  const edit = card.getByRole('button', { name: 'Редактировать Рекламный баннер' });
+  const remove = card.getByRole('button', { name: 'Удалить Рекламный баннер' });
+  await expect(edit).toHaveText('Ред.');
+  await expect(remove).toBeVisible();
+  await expect.poll(() => card.evaluate(node => {
+    const e = node.querySelector('.live-trend-edit').getBoundingClientRect();
+    const d = node.querySelector('.live-trend-delete').getBoundingClientRect();
+    return { left: e.right < d.left, target: e.width >= 44 && e.height >= 44 };
+  })).toEqual({ left: true, target: true });
+  await edit.click();
+  const editor = page.getByRole('dialog', { name: 'Редактировать тренд', exact: true });
+  await expect(editor.getByLabel('Название', { exact: true })).toHaveValue(adsTrend.title);
+  await expect(editor.getByPlaceholder('Инструкция для модели. Пользователь её не увидит.')).toHaveValue(adsTrend.payload.prompt);
+  await editor.getByPlaceholder('trend, portrait').fill('#Реклама');
+  await editor.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await expect.poll(() => state.updatedTrendBody?.payload?.tags).toEqual(['реклама']);
+  expect(state.updatedTrendBody.payload.prompt).toBe(adsTrend.payload.prompt);
+  await expect(editor).toHaveCount(0);
+  await page.getByRole('dialog', { name: 'Управление трендами', exact: true }).getByRole('button', { name: 'Закрыть' }).click();
+  await expect(card).toHaveCount(0);
+  const folder = page.locator('#roxy-home-trend-folders').getByRole('region', { name: 'Реклама', exact: true });
+  await folder.locator('.trend-collection-preview-track').scrollIntoViewIfNeeded();
+  await expect(folder.getByRole('link', { name: adsTrend.title })).toHaveAttribute('href', '/mini-app/trend/?id=trend_ads');
+});
+
+test('ordinary customers do not see live-trend edit or delete controls', async ({ page }) => {
+  await mockAdminHome(page, { liveRoot: true });
+  await page.route('**/api/v1/me', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ id: 'customer', telegram_id: 778, balance_rox: '50.00', is_admin: false }),
+  }));
+  await page.goto('/mini-app/?route=catalog');
+  const card = page.locator('#roxy-home-live-trends .live-trend-card');
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('.live-trend-open')).toBeVisible();
+  await expect(card.getByRole('button', { name: /Редактировать|Удалить/ })).toHaveCount(0);
+});
