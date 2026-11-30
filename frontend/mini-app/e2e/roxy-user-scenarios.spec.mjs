@@ -302,7 +302,12 @@ async function runHome(page, check) {
     await page.locator('[data-catalog-feature="partners"]').click();
     await expect(page.getByText('Кабинет автора')).toBeVisible();
   } else if (check === 'wallet') {
+    const sourceUrl = page.url();
     await page.locator('.balance-button').click();
+    await expect.poll(() => page.evaluate(() => window.__lastOpenedLink)).toBe(new URL('/login?section=payments', sourceUrl).href);
+    await expect(page).toHaveURL(sourceUrl);
+    // Verify the payment surface independently of the mocked native handoff.
+    await page.goto('/mini-app/payments/');
     await expect(page).toHaveURL(/\/mini-app\/payments\//);
     await expect(page.getByRole('button', { name: 'Lava Top · резерв', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ЮKassa', exact: true })).toHaveClass(/active/);
@@ -519,7 +524,12 @@ async function runProfile(page, check) {
     await expect(page.getByText('Использовать настройки').first()).toBeVisible();
     await expect(page.locator('textarea.control').first()).toHaveValue('Портрет в неоне');
   } else if (check === 'wallet') {
+    const sourceUrl = page.url();
     await page.locator('.balance-button').click();
+    await expect.poll(() => page.evaluate(() => window.__lastOpenedLink)).toBe(new URL('/login?section=payments', sourceUrl).href);
+    await expect(page).toHaveURL(sourceUrl);
+    // Verify the payment surface independently of the mocked native handoff.
+    await page.goto('/mini-app/payments/');
     await expect(page).toHaveURL(/\/mini-app\/payments\//);
     await expect(page.getByRole('button', { name: 'Lava Top · резерв', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ЮKassa', exact: true })).toHaveClass(/active/);

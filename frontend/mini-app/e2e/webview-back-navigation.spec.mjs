@@ -37,7 +37,7 @@ async function mockWebView(page) {
         close() { window.__telegramClosed = true; },
         onEvent() {},
         offEvent() {},
-        openLink() {},
+        openLink(url) { window.__lastOpenedLink = url; },
         BackButton: {
           show() { window.__telegramBackVisible = true; },
           hide() { window.__telegramBackVisible = false; },
@@ -103,7 +103,7 @@ test('Catalog leaves Telegram Close chrome visible while other main surfaces use
   await expect.poll(() => page.evaluate(() => window.__telegramBackVisible)).toBe(false);
 });
 
-test('Profile -> Wallet -> native Back returns to Profile, then Home, then closes WebView', async ({ page }) => {
+test('Profile -> browser top-up preserves native Back to Home, then closes WebView', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await mockWebView(page);
   await page.goto('/mini-app/?route=home');
@@ -114,12 +114,10 @@ test('Profile -> Wallet -> native Back returns to Profile, then Home, then close
   await expect(page).toHaveURL(/\/mini-app\/?\?route=profile/);
   await expect(page.locator('.profile-screen')).toBeVisible();
 
+  const sourceUrl = page.url();
   await page.locator('.profile-screen button[aria-label="Баланс"]').click();
-  await expect(page).toHaveURL(/\/mini-app\/payments\//);
-  await expect(page.locator('.standalone-app')).toBeVisible();
-
-  await pressTelegramBack(page);
-  await expect(page).toHaveURL(/\/mini-app\/?\?route=profile/);
+  await expect.poll(() => page.evaluate(() => window.__lastOpenedLink)).toBe(new URL('/login?section=payments', sourceUrl).href);
+  await expect(page).toHaveURL(sourceUrl);
   await expect(page.locator('.profile-screen')).toBeVisible();
 
   await pressTelegramBack(page);
