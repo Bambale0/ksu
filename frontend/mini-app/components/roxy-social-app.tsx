@@ -1,5 +1,7 @@
 "use client";
 
+import { TrendCarousel } from "@/components/trend-carousel";
+
 import { TrendPreviewMedia } from "@/components/trend-preview-media";
 
 import { RoxyLoadingVideo } from "./roxy-loading-video";
@@ -799,13 +801,13 @@ function CatalogScreen({ canonicalHome = false, models, families, trends, onCrea
   return <section className={canonicalHome ? "screen home-screen" : "screen"}><PromoCarousel onOpenPartners={onOpenPartners} /><ScreenHead kicker="Каталог" title="Тренды и модели" copy="Начните с готового сценария или выберите модель под свою идею." />
     <div className="segmented scrollable">{(["all", "image", "video", "audio"] as const).map((key) => <button key={key} type="button" className={media === key ? "active" : ""} onClick={() => setMedia(key)}>{key === "all" ? "Все" : key === "image" ? "Фото" : key === "video" ? "Видео" : "Музыка"}</button>)}</div>
     <SectionTitle kicker="Тренды" title="Готовые сценарии" />
-    <div className="ready-trend-rail" aria-label="Готовые сценарии">
+    <TrendCarousel className="ready-trend-rail" label="Готовые сценарии">
       {filteredTrends.slice(0, 12).map((trend) => <button className="ready-trend-card" data-trend-launch="true" type="button" key={trend.id} onClick={() => void onRunTrend(trend)}>
         {trend.preview_url ? <TrendPreviewMedia className="ready-trend-cover" mediaType={trend.media_type} url={trend.preview_url} thumbnailUrl={trend.preview_thumbnail_url} /> : null}
         {trend.media_type === "video" ? <span className="ready-trend-video" aria-label="Видео"><Icon name={modelIcon(trend.media_type)} /></span> : null}
         <span className="ready-trend-copy"><strong>{trend.title}</strong><span className="price-pill">{priceLabel(trend.cost_rox)}</span></span>
       </button>)}
-    </div>
+    </TrendCarousel>
     <style>{`
       .ready-trend-rail{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(136px,43%,220px);gap:10px;min-width:0;overflow-x:auto;scroll-snap-type:x proximity;padding:3px}
       .ready-trend-card{position:relative;isolation:isolate;display:flex;align-items:end;aspect-ratio:3/4;overflow:hidden;border:1px solid #554269;border-radius:18px;background:#20172b;color:white;text-align:left;padding:12px;scroll-snap-align:start}

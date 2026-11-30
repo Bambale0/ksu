@@ -116,3 +116,48 @@
     border-radius: 15px;
   }
 }
+
+
+/* Native scrolling keeps touch/trackpad momentum and lazy media visibility.
+   The carousel arrows are separate from card hit targets. */
+.trend-carousel {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+.trend-carousel > .trend-carousel-track {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--trend-carousel-inset, 0px);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.trend-carousel > .live-trend-rail { --trend-carousel-inset: 2px; }
+.trend-carousel > .ready-trend-rail,
+.trend-carousel > .template-rail-track { --trend-carousel-inset: 3px; }
+.trend-carousel > .trend-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+.trend-carousel-arrow {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.25);
+  background: rgba(15,10,23,.9);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(0,0,0,.4);
+}
+.trend-carousel-arrow.prev { left: 5px; }
+.trend-carousel-arrow.next { right: 5px; }
+.trend-carousel-arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import { TrendCarousel } from "@/components/trend-carousel";
+
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -66,13 +68,13 @@ function CollectionRail({ folder, open }: { folder: TrendCollection; open: () =>
   }, [folder.id]);
   return <section className="template-rail" ref={node} aria-label={folder.title}>
     <header><h3>{folder.title}</h3><button className="home-trend-folders-back" type="button" onClick={open} aria-label={`Все шаблоны: ${folder.title}`}>Все</button></header>
-    {items.length ? <div className="template-rail-track">{items.map(trend => (
+    {items.length ? <TrendCarousel className="template-rail-track" label={`Шаблоны категории ${folder.title}`}>{items.map(trend => (
       <a key={trend.id} className="template-rail-card" href={`/mini-app/trend/?id=${encodeURIComponent(trend.id)}`}>
         {trend.preview_url ? <TrendPreviewMedia className="home-trend-folder-media" mediaType={trend.media_type} url={trend.preview_url} thumbnailUrl={trend.preview_thumbnail_url} /> : null}
         {trend.media_type === "video" ? <span className="template-rail-video">Видео</span> : null}
         <strong>{trend.title}</strong>
       </a>
-    ))}</div> : null}
+    ))}</TrendCarousel> : null}
   </section>;
 }
 

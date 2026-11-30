@@ -233,3 +233,7 @@ asset and request IDs; a rolled-back deletion produces no success event.
 ## Required photo -> video workflows
 
 Selected templates may use a validated v2 two-stage recipe. The legacy v1 run endpoint cannot bypass the required prepared photo. Owner runs, explicit per-step pricing/consent, private media and all API/rollout contracts are described in [TREND_PHOTO_VIDEO_WORKFLOWS.md](TREND_PHOTO_VIDEO_WORKFLOWS.md). Ordinary v1 templates keep the contract above.
+
+## Direct editing from live trends
+
+Administrators can use the left-hand **Ред.** button on a live trend card to open its existing full editor. Adding a matching category hashtag to tags, title or description and saving routes an automatically assigned or unassigned trend via the existing server assignment contract. Explicit manual assignments take precedence. The live rail and category lists refresh after a successful save, without reloading the application. Non-admin users do not receive editing controls or privileged recipe data.
