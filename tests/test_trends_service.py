@@ -1087,3 +1087,42 @@ async def test_wan_trend_quality_choices_respect_image_reference_context(monkeyp
     with pytest.raises(TrendRecipeError, match="Unsupported image resolution"):
         TrendService._parameters_with_references(recipe, ["https://cdn.example.invalid/ref.jpg"], resolution="4K")
     assert TrendService._parameters_with_references(recipe, ["https://cdn.example.invalid/ref.jpg"], resolution="2K")["resolution"] == "2K"
+
+
+@pytest.mark.asyncio
+async def test_inflight_legacy_generation_usage_preserves_new_named_schema(monkeypatch) -> None:
+    item = _item()
+    item.payload["prompt"] = "Image1 portrait"
+    stale_payload = dict(item.payload)
+    from app.services.trend_reference_rollout import propose_named_references
+
+    status, schema = propose_named_references(item.title, stale_payload)
+    assert status == "candidate" and schema is not None
+    session = _mock_session()
+    session.get.return_value = item
+    committed = {}
+    generation = _generation()
+
+    async def create(*args, **kwargs):
+        # Another session commits the rollout and a usage increment after
+        # this request loaded its old ORM instance.
+        committed.update(stale_payload, reference_schema=schema, usage_count=9)
+        assert kwargs["parameters"]["image_input"] == ["https://cdn.example.invalid/person.jpg"]
+        return generation
+
+    async def scalar(statement):
+        # Match SQLAlchemy's identity-map behavior with expire_on_commit=False.
+        # A normal SELECT FOR UPDATE alone does not refresh loaded attributes.
+        if statement.get_execution_options().get("populate_existing"):
+            item.payload = dict(committed)
+        return item
+
+    monkeypatch.setattr(GenerationService, "create", AsyncMock(side_effect=create))
+    session.scalar.side_effect = scalar
+    returned, _ = await TrendService.run(
+        session, AsyncMock(), user_id=uuid.uuid4(), trend_id=item.id,
+        reference_urls=["https://cdn.example.invalid/person.jpg"], aspect_ratio="1:1",
+    )
+    assert returned is generation
+    assert item.payload == {**committed, "usage_count": 10}
+    session.commit.assert_awaited_once()

@@ -522,7 +522,13 @@ class TrendService:
                 action_type="trend",
             )
         try:
-            locked = await session.scalar(select(AdminTrend).where(AdminTrend.id == trend_id).with_for_update())
+            # Generation admission may have retained a stale trend in the identity
+            # map while an administrator updated its recipe. Refresh under lock
+            # before copying the payload so analytics cannot undo that edit.
+            locked = await session.scalar(
+                select(AdminTrend).where(AdminTrend.id == trend_id)
+                .with_for_update().execution_options(populate_existing=True)
+            )
             if locked is not None:
                 payload = dict(locked.payload or {})
                 payload["usage_count"] = max(0, int(payload.get("usage_count", 0))) + 1

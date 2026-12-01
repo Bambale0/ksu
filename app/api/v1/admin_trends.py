@@ -14,6 +14,9 @@ from app.services.admin_commands import AdminCommandLedger
 from app.services.admin_policy import AdminPolicy, AdminPolicyError
 from app.services.model_catalog import SPECS
 from app.services.trends import TrendService
+from app.services.trend_reference_rollout import (
+    propose_named_references, reviewed_named_schema, rollout_revision,
+)
 from app.services.trend_workflows import TrendWorkflowService
 from app.services.model_ui_contract import build_public_model_ui_schema
 
@@ -171,6 +174,103 @@ async def web_admin_trend_activate(
             action="social.moderate",
             target_id=str(trend_id),
             request_payload={"operation": "trend.activate"},
+            operation=operation,
+        )
+        await session.commit()
+        return {**result, "idempotency_replayed": replayed}
+    except Exception as exc:
+        await session.rollback()
+        raise _domain_error(exc) from exc
+
+
+class NamedReferenceLabel(BaseModel):
+    label: str = Field(min_length=1, max_length=64)
+    description: str = Field(default="", max_length=240)
+
+
+class NamedReferenceRolloutRequest(BaseModel):
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    labels: dict[str, NamedReferenceLabel] = Field(min_length=1, max_length=16)
+
+
+@router.get("/{trend_id}/named-reference-plan")
+async def web_admin_named_reference_plan(
+    trend_id: uuid.UUID, context: AdminSocialDep, session: SessionDep,
+) -> dict[str, Any]:
+    del context
+    item = await session.get(AdminTrend, trend_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Trend not found")
+    raw = item.payload or {}
+    status, schema = propose_named_references(item.title, raw)
+    return {
+        "id": str(trend_id),
+        "status": status if item.is_active else "inactive",
+        "revision": rollout_revision(item.title, raw, is_active=item.is_active),
+        "proposed_schema": schema if item.is_active else None,
+    }
+
+
+@router.post("/{trend_id}/named-reference-rollout")
+async def web_admin_named_reference_rollout(
+    trend_id: uuid.UUID,
+    payload: NamedReferenceRolloutRequest,
+    request: Request,
+    context: AdminSocialDep,
+    session: SessionDep,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    confirmation: Annotated[str | None, Header(alias="X-Admin-Confirm")] = None,
+) -> dict[str, Any]:
+    try:
+        AdminPolicy.authorize_action(
+            context.account, "social.moderate", confirmed=_confirmed(confirmation),
+        )
+        labels = {key: value.model_dump() for key, value in payload.labels.items()}
+
+        def check_revision(item: AdminTrend | None) -> AdminTrend:
+            if item is None:
+                raise LookupError("Trend not found")
+            if not item.is_active or rollout_revision(
+                item.title, item.payload or {}, is_active=item.is_active,
+            ) != payload.revision:
+                raise HTTPException(
+                    status_code=409, detail="Trend changed; refresh the named reference plan",
+                )
+            return item
+
+        async def operation() -> dict[str, Any]:
+            # Validate before taking the trend row lock, following the normal
+            # editor's lock ordering for template media.
+            snapshot = check_revision(await session.get(AdminTrend, trend_id))
+            schema = reviewed_named_schema(snapshot.title, snapshot.payload or {}, labels)
+            proposed = {**(snapshot.payload or {}), "reference_schema": schema}
+            await TrendService.validate_recipe(session, title=snapshot.title, payload=proposed)
+
+            item = check_revision(await session.scalar(
+                select(AdminTrend).where(AdminTrend.id == trend_id)
+                .with_for_update().execution_options(populate_existing=True)
+            ))
+            # Preserve the latest raw payload, including usage_count and
+            # metadata. Only this explicitly reviewed opt-in field changes.
+            item.payload = {**(item.payload or {}), "reference_schema": schema}
+            await session.flush()
+            return {
+                "id": str(trend_id), "status": "enabled",
+                "revision": rollout_revision(item.title, item.payload, is_active=item.is_active),
+            }
+
+        result, replayed = await AdminCommandLedger.execute(
+            session,
+            idempotency_key=_require_idempotency(idempotency_key),
+            admin_user_id=context.account.id,
+            request_id=_request_id(request),
+            action="social.moderate",
+            target_id=str(trend_id),
+            request_payload={
+                "operation": "trend.named_reference_rollout",
+                "revision": payload.revision,
+                "labels": labels,
+            },
             operation=operation,
         )
         await session.commit()
