@@ -13,22 +13,23 @@ const model = {
   },
 };
 
-async function installTelegram(page) {
-  await page.addInitScript(() => {
+async function installTelegram(page, web = false) {
+  await page.addInitScript(({web}) => {
     window.Telegram = {
       WebApp: {
-        initData: 'query_id=double-submit&hash=test',
-        initDataUnsafe: { user: { id: 778, first_name: 'QA' } },
+        initData: web ? '' : 'query_id=double-submit&hash=test',
+        initDataUnsafe: web ? {} : { user: { id: 778, first_name: 'QA' } },
         ready() {}, expand() {}, onEvent() {}, offEvent() {},
         BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
         HapticFeedback: { impactOccurred() {}, notificationOccurred() {}, selectionChanged() {} },
       },
     };
-  });
+  }, {web});
 }
 
-async function mockApi(page) {
-  await installTelegram(page);
+async function mockApi(page, web = false) {
+  await installTelegram(page, web);
+  if (web) await page.context().addCookies([{name:"roxy_web_session",value:"test-cookie",domain:"127.0.0.1",path:"/",httpOnly:true,sameSite:"Lax"}]);
   let creates = 0;
   await page.exposeFunction('__createCount', () => creates);
   await page.route('**/api/v1/**', async (route) => {
@@ -36,7 +37,8 @@ async function mockApi(page) {
     const path = new URL(request.url()).pathname;
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-    if (path === '/api/v1/me') return json({ id: 'user-1', telegram_id: 778, first_name: 'QA', balance_rox: '100.00', is_admin: false });
+    if (path === '/api/v1/web-auth/me') return json({authenticated:web && (await request.allHeaders()).cookie?.includes('roxy_web_session=test-cookie'),user_id:'user-1'});
+    if (path === '/api/v1/me') return json({ id: 'user-1', telegram_id: web ? null : 778, first_name: 'QA', balance_rox: '100.00', is_admin: false });
     if (path === '/api/v1/generations/models') return json({ models: [model], families: [], max_generation_quantity: 4 });
     if (path === '/api/v1/generations/quote') return json({ model_id: model.id, cost_rox: '10.00', effective_cost_rox: '10.00', retail_cost_rox: '10.00' });
     if (path === '/api/v1/generations' && request.method() === 'POST') {
@@ -56,9 +58,9 @@ async function mockApi(page) {
   });
 }
 
-test('rapid double click submits exactly one generation request', async ({ page }) => {
+for (const web of [false,true]) test(web ? 'verified cookie session submits exactly one generation without Telegram credentials' : 'rapid double click submits exactly one generation request', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await mockApi(page);
+  await mockApi(page, web);
   await page.goto('/mini-app/?route=create');
 
   const prompt = page.locator('textarea').first();
@@ -78,7 +80,12 @@ test('rapid double click submits exactly one generation request', async ({ page 
     button.click();
   });
 
-  await request;
+  const submitted = await request;
+  if(web) {
+    const headers=await submitted.allHeaders();
+    expect(headers.cookie).toContain("roxy_web_session=test-cookie");
+    expect(headers["x-telegram-init-data"]).toBeUndefined();
+  }
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => window.__createCount())).toBe(1);
 });

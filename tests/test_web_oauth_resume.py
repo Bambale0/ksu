@@ -6,6 +6,7 @@ from app.api.v1.web_auth import _target_path
 
 @pytest.mark.parametrize("target", [
     "/mini-app/?route=history&ref=QA",
+    "/mini-app/?route=generation-action&generation=gen_source&action=remix",
     "/mini-app/ai-reference/?scenario=hd&ref=QA",
     "/mini-app/remix/?source=11111111-1111-4111-8111-111111111111&surface=profile",
     "/mini-app/prompt-tools/?mode=seedance",

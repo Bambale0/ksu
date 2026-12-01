@@ -53,6 +53,13 @@ test('chosen trend opens standalone login and returns to exact trend only after 
     json:{items:[{id:trend,title:'Тестовый тренд',preview_kind:'image',preview_url:'/site-assets/atlas-1920.webp',usage_count:1}]}
   }));
   let writes=0;
+  let authenticatedProbes=0;
+  await page.route('**/api/v1/web-auth/me',async route=>{
+    const headers=await route.request().allHeaders();
+    const authenticated=(headers.cookie || "").split(/;\s*/).includes("roxy_web_session=fixture-cookie");
+    if(authenticated) authenticatedProbes++;
+    return route.fulfill({json:{authenticated,user_id:authenticated?"11111111-1111-4111-8111-111111111111":null}});
+  });
   await page.route('**/api/v1/web-auth/telegram',route=>{
     writes++;
     expect(route.request().postDataJSON().telegram_auth.id).toBe(42);
@@ -69,7 +76,9 @@ test('chosen trend opens standalone login and returns to exact trend only after 
   await expect(page.locator('#login-status')).toContainText('Подтверди вход');
   expect(writes).toBe(0);
   await page.evaluate(()=>{void window.onRoxyTelegramAuth({id:42,first_name:'Test',auth_date:1,hash:'fixture'});});
-  await page.waitForURL(url=>url.pathname==='/mini-app/trend/');
+  await page.waitForURL(url=>url.pathname==='/mini-app/trend/',{waitUntil:'domcontentloaded'});
+  await expect.poll(()=>authenticatedProbes).toBeGreaterThan(0);
+  await expect(page).toHaveURL(url=>url.pathname==='/mini-app/trend/' && url.searchParams.get('id')===trend);
   const url=new URL(page.url());
   expect(url.searchParams.get('id')).toBe(trend);
   expect(url.searchParams.get('ref')).toBe('QA');

@@ -24,6 +24,9 @@ async def test_verified_email_and_telegram_reuse_one_canonical_wallet():
         )
         owner = user.id
         assert user.telegram_id is None
+        grant = (await PartnerPromoProgramService.get_config(session)).welcome_rox
+        initial = await session.get(Wallet, owner)
+        assert initial is not None and initial.balance == grant
         await WalletService.credit(
             session, user_id=owner, amount=Decimal("40"), kind="test_credit",
             reference_type="test", reference_id=str(owner), idempotency_key=f"web-test:{owner}",
@@ -36,7 +39,7 @@ async def test_verified_email_and_telegram_reuse_one_canonical_wallet():
             session, provider="email", subject=email, display_name="QA", display_email=email,
         )).id == owner
         wallet = await session.get(Wallet, owner)
-        assert wallet is not None and wallet.balance == Decimal("40.00")
+        assert wallet is not None and wallet.balance == grant + Decimal("40.00")
 
 
 @pytest.mark.asyncio
@@ -50,14 +53,15 @@ async def test_identity_collision_does_not_merge_two_wallets():
             for email in emails
         ]
         assert users[0].id != users[1].id
+        grant = (await PartnerPromoProgramService.get_config(session)).welcome_rox
         with pytest.raises(HTTPException) as conflict:
             await verified_web_identity(
                 session, provider="email", subject=emails[0], display_name="QA",
                 display_email=emails[0], link_user_id=users[1].id,
             )
         assert conflict.value.status_code == 409
-        assert (await session.get(Wallet, users[0].id)).balance == Decimal("0.00")
-        assert (await session.get(Wallet, users[1].id)).balance == Decimal("0.00")
+        assert (await session.get(Wallet, users[0].id)).balance == grant
+        assert (await session.get(Wallet, users[1].id)).balance == grant
 
 
 @pytest.mark.asyncio

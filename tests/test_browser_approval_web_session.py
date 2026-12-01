@@ -19,11 +19,13 @@ def _request(origin="https://roxy.example", cookie=""):
 
 
 @pytest.mark.asyncio
-async def test_chat_claim_issues_only_canonical_cookie(monkeypatch):
+@pytest.mark.parametrize("origin", ["https://roxy.example", "https://studio.example"])
+async def test_chat_claim_issues_only_canonical_cookie(monkeypatch, origin):
     monkeypatch.setattr(browser_auth.settings, "public_base_url", "https://roxy.example")
     monkeypatch.setattr(browser_auth.settings, "bot_token", "test-token")
+    monkeypatch.setattr(browser_auth.settings, "browser_approval_additional_origins", ["https://studio.example"])
     ticket, proof = "a" * 43, "b" * 43
-    req = _request(cookie=f"{browser_auth.approval.COOKIE}={ticket}.{proof}")
+    req = _request(origin=origin, cookie=f"{browser_auth.approval.COOKIE}={ticket}.{proof}")
     response = Response()
     transition = AsyncMock(return_value=["consumed", '{"id":42,"first_name":"QA"}', "payments"])
     monkeypatch.setattr(browser_auth.approval, "transition", transition)
