@@ -1531,3 +1531,11 @@ Reuse exact 1440x810 original WebP blobs (author rewards promo-2, partner promo-
 - Status: audited existing v1 ranges, v2 semantic workflow inputs, private prompt boundary, personal uploads and product-owned Kling video. Implement opt-in v1 named slots; retain existing v2 workflow contracts and free-generation paths. Exact-head CI, separate review and deployment verification remain required.
 
 - 2026-11-30 — PR #666: integration with current main and approval resume fix, evidence: docs/agents/EXECUTION/roxy-chat-approval-topup-20261125.md. Exact CI required before release.
+
+
+## Active Feature Execution — confirmed browser approval destinations (2026-12-01)
+
+- Baseline main/production `8b989027ae26028d8f6584805a26887e539dda3b`. Operator screenshot reproduced by reading `app/bot/handlers/browser_approval.py`: approved studio button explicitly points to /login; payment variant points to /login?section=payments.
+- Contract: after successful owner-bound approval, show both direct configured-public-origin URL buttons /mini-app/ and /mini-app/payments/, putting the requested destination first. Preserve original-tab polling, claim proof, denial, owner validation, and warning about a different browser. Direct unauthenticated destinations retain the existing login boundary; never transfer credentials in a URL. No checkout or debit on navigation, no provider, schema or secret changes. Do not change API/webhook origin.
+- Regression: callback handler seam for studio/payments, exact button text/order/URLs, preserved warning. Test committed first; standalone RED was not executed in this session. Protected exact-head CI and device/browser smoke required. Rollback: revert this isolated patch. Existing #645 migration/auth work remains independent; do not overwrite this behavior.
+- Guidance consulted: AGENTS, Bambale0/skills engineering/tdd, claw architecture/release README, dev-agents-pack Telegram role, wondelai release guidance index (specific skill path unavailable), agentskills format, anthropics webapp-testing. Remote .agents files and .clinerules file unavailable.
