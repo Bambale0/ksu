@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.services.trend_references import extract_reference_slots
+from app.services.admin_commands import payload_hash
+
+from app.services.trend_references import extract_reference_slots, normalize_reference_schema
 from app.services.trends import TrendService
 
 
@@ -76,3 +78,40 @@ def propose_named_references(
     except (ValueError, KeyError, TypeError):
         return "review_validation", None
     return "candidate", normalized_schema
+
+
+def rollout_revision(title: str, payload: dict[str, Any], *, is_active: bool) -> str:
+    """Track configuration changes, not concurrent generation usage analytics."""
+    return payload_hash({
+        "title": title,
+        "is_active": is_active,
+        "payload": {key: value for key, value in payload.items() if key != "usage_count"},
+    })
+
+
+def reviewed_named_schema(
+    title: str, payload: dict[str, Any], labels: dict[str, dict[str, str]],
+) -> dict[str, Any]:
+    """Accept only reviewed labels; do not allow count, type or source changes."""
+    status, schema = propose_named_references(title, payload)
+    if status != "candidate" or schema is None:
+        raise ValueError(f"Named reference rollout requires review: {status}")
+    if set(labels) != {slot["id"] for slot in schema["slots"]}:
+        raise ValueError("Provide reviewed labels for every proposed slot")
+    reviewed = {
+        "mode": schema["mode"],
+        "slots": [
+            {
+                **slot,
+                "label": labels[slot["id"]]["label"],
+                "description": labels[slot["id"]].get("description", ""),
+            }
+            for slot in schema["slots"]
+        ],
+    }
+    normalized = normalize_reference_schema(
+        reviewed, prompt=TrendService.normalize_recipe(title, payload)["prompt"],
+    )
+    if normalized is None:
+        raise ValueError("Named reference schema is required")
+    return normalized
