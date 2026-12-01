@@ -85,7 +85,23 @@ class ApprovalStart(BaseModel):
 def _approval_origin(request: Request) -> None:
     configured = urlsplit(settings.public_base_url)
     expected = f"{configured.scheme}://{configured.netloc}"
-    if not configured.netloc or request.headers.get("origin") != expected:
+    allowed_origins = {expected} if configured.netloc else set()
+    for origin in settings.browser_approval_additional_origins:
+        try:
+            parsed = urlsplit(origin)
+            valid_port = parsed.port is None or 0 < parsed.port <= 65535
+        except ValueError:
+            continue
+        if (
+            parsed.scheme == "https"
+            and parsed.hostname
+            and origin == f"https://{parsed.netloc}"
+            and "@" not in parsed.netloc
+            and "*" not in parsed.netloc
+            and valid_port
+        ):
+            allowed_origins.add(origin)
+    if request.headers.get("origin") not in allowed_origins:
         raise HTTPException(403, "Invalid origin")
 
 
