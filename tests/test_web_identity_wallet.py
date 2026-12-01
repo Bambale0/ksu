@@ -1,5 +1,7 @@
 """Verified providers resolve to one wallet, never silently merge accounts."""
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -7,6 +9,7 @@ from fastapi import HTTPException
 
 from app.db.models import Wallet
 from app.db.session import SessionFactory
+from app.services.partner_promo_program import PartnerPromoProgramService
 from app.services.wallet import WalletService
 from app.services.web_identity import verified_telegram_identity, verified_web_identity
 
@@ -55,3 +58,28 @@ async def test_identity_collision_does_not_merge_two_wallets():
         assert conflict.value.status_code == 409
         assert (await session.get(Wallet, users[0].id)).balance == Decimal("0.00")
         assert (await session.get(Wallet, users[1].id)).balance == Decimal("0.00")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", ["email", "yandex"])
+async def test_web_registration_grants_configured_welcome_once(monkeypatch, provider):
+    monkeypatch.setattr(
+        PartnerPromoProgramService, "get_config",
+        AsyncMock(return_value=SimpleNamespace(welcome_rox=Decimal("17"))),
+    )
+    subject = f"{uuid4().hex}@example.test" if provider == "email" else str(uuid4().int)
+    telegram = {"id": 900_000_000_000 + uuid4().int % 10_000_000_000, "first_name": "QA"}
+    async with SessionFactory() as session:
+        user = await verified_web_identity(
+            session, provider=provider, subject=subject, display_name="QA", display_email=None,
+        )
+        owner = user.id
+        assert (await session.get(Wallet, owner)).balance == Decimal("17.00")
+        repeated = await verified_web_identity(
+            session, provider=provider, subject=subject, display_name="QA", display_email=None,
+        )
+        assert repeated.id == owner
+        linked = await verified_telegram_identity(session, verified_user=telegram, link_user_id=owner)
+        assert linked.id == owner
+        assert (await verified_telegram_identity(session, verified_user=telegram)).id == owner
+        assert (await session.get(Wallet, owner)).balance == Decimal("17.00")
