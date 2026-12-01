@@ -572,7 +572,7 @@ function CreateScreen({ models, families, me, onBalance, onCreated, showToast }:
 
   const submit = async () => {
     if (!selected || !draft || errors.length || !quote || submitting) return;
-    if (!telegram()?.initData) { showToast("Откройте ROXY через Telegram-бота"); return; }
+    if (!telegram()?.initData && !isWebSessionAuthenticated()) { showToast("Войдите в ROXY, чтобы создать генерацию"); return; }
     setSubmitting(true);
     try {
       const created = await api.create(buildPayload(selected, draft));

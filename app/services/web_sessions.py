@@ -25,15 +25,57 @@ def token_key(token: str) -> str:
     return SESSION_PREFIX + hashlib.sha256(token.encode("ascii")).hexdigest()
 
 
+def _exact_origin(value: str, *, https_only: bool) -> str | None:
+    """Parse only complete origins, without wildcards, credentials or paths."""
+    try:
+        parsed = urlsplit(value)
+        valid_port = parsed.port is None or 0 < parsed.port <= 65535
+    except ValueError:
+        return None
+    if (
+        parsed.scheme not in ({"https"} if https_only else {"https", "http"})
+        or not parsed.hostname
+        or value != f"{parsed.scheme}://{parsed.netloc}"
+        or any(char in parsed.netloc for char in ("@", "*", "\\"))
+        or any(char.isspace() or ord(char) < 32 for char in value)
+        or not valid_port
+    ):
+        return None
+    return value
+
+
+def configured_first_party_origins() -> set[str]:
+    """One explicit origin policy for approval and authenticated web writes."""
+    origins: set[str] = set()
+    try:
+        parsed = urlsplit(settings.public_base_url)
+        primary = _exact_origin(
+            f"{parsed.scheme}://{parsed.netloc}", https_only=settings.is_production,
+        )
+        if primary:
+            origins.add(primary)
+    except ValueError:
+        pass
+    for value in settings.browser_approval_additional_origins:
+        origin = _exact_origin(value, https_only=True)
+        if origin:
+            origins.add(origin)
+    return origins
+
+
 def assert_first_party(request: Request) -> None:
-    """Mutating browser-cookie actions must be initiated by this origin."""
-    origin = request.headers.get("origin", "").strip()
-    allowed = urlsplit(settings.public_base_url).netloc if settings.public_base_url else request.headers.get("host", "")
-    parsed = urlsplit(origin)
-    if not origin or not allowed or parsed.netloc.lower() != allowed.lower() or parsed.scheme not in {"https", "http"}:
+    """Reject cookie mutations outside an explicitly allowed first-party origin."""
+    allowed = configured_first_party_origins()
+    # Local development can run without a configured public base URL.
+    # Production never derives trust from an attacker-controlled Host header.
+    if not settings.is_production and not settings.public_base_url:
+        local = _exact_origin(
+            f"{request.url.scheme}://{request.headers.get('host', '')}", https_only=False,
+        )
+        if local:
+            allowed.add(local)
+    if request.headers.get("origin") not in allowed:
         raise HTTPException(403, "Origin verification failed")
-    if settings.is_production and parsed.scheme != "https":
-        raise HTTPException(403, "HTTPS required")
 
 
 def redis_from_request(request: Request) -> Redis:

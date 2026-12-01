@@ -654,7 +654,7 @@ export function RoxySocialApp() {
   }, [feedSort, loadFeed, route]);
 
   useEffect(() => {
-    if (booting || !telegram()?.initData) return;
+    if (booting || (!telegram()?.initData && !isWebSessionAuthenticated())) return;
     const generationId = new URL(window.location.href).searchParams.get("generation");
     if (!generationId || deepLinkedGeneration.current === generationId) return;
     deepLinkedGeneration.current = generationId;
@@ -949,7 +949,7 @@ function CreateScreen({ launch, models, families, me, onBalance, onCreated, show
 
   const submit = async () => {
     if (!selected || !draft || errors.length || !quote || submitting) return;
-    if (!telegram()?.initData) { showToast("Откройте ROXY через Telegram-бота"); return; }
+    if (!telegram()?.initData && !isWebSessionAuthenticated()) { showToast("Войдите в ROXY, чтобы создать генерацию"); return; }
     setSubmitting(true);
     try {
       const created = await api.create(buildPayload(selected, draft));

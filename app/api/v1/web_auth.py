@@ -98,7 +98,7 @@ _RESUME_ROUTES = {
     "/mini-app/remix", "/mini-app/repeat", "/mini-app/settings",
     "/mini-app/subscriptions", "/mini-app/support", "/mini-app/trend",
 }
-_MAIN_ROUTES = {"home", "feed", "catalog", "create", "ai-chat", "history", "profile", "partners"}
+_MAIN_ROUTES = {"home", "feed", "catalog", "create", "ai-chat", "history", "profile", "partners", "generation-action"}
 _RESUME_PARAMS = {
     "route", "id", "token", "generation", "action", "action_context_id",
     "create_media", "startapp", "start_payload", "ref", "onboarding", "start",

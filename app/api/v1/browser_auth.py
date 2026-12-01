@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -85,26 +84,7 @@ class ApprovalStart(BaseModel):
 
 
 def _approval_origin(request: Request) -> None:
-    configured = urlsplit(settings.public_base_url)
-    expected = f"{configured.scheme}://{configured.netloc}"
-    allowed_origins = {expected} if configured.netloc else set()
-    for origin in settings.browser_approval_additional_origins:
-        try:
-            parsed = urlsplit(origin)
-            valid_port = parsed.port is None or 0 < parsed.port <= 65535
-        except ValueError:
-            continue
-        if (
-            parsed.scheme == "https"
-            and parsed.hostname
-            and origin == f"https://{parsed.netloc}"
-            and "@" not in parsed.netloc
-            and "*" not in parsed.netloc
-            and valid_port
-        ):
-            allowed_origins.add(origin)
-    if request.headers.get("origin") not in allowed_origins:
-        raise HTTPException(403, "Invalid origin")
+    assert_first_party(request)
 
 
 def _approval_cookie(request: Request):
@@ -178,7 +158,6 @@ async def approval_claim_web(
 ):
     """Exchange an owner-approved, proof-bound request for a first-party session."""
     _approval_origin(request)
-    assert_first_party(request)
     if not settings.bot_token:
         raise HTTPException(503, "Telegram login unavailable")
     pair = _approval_cookie(request)
