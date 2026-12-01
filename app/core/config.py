@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     app_host: str = "0.0.0.0"
     app_port: int = 8000
     public_base_url: str = ""
+    browser_approval_additional_origins: list[str] = Field(default_factory=list)
 
     database_url: str = "postgresql+asyncpg://ksu:ksu@localhost:5432/ksu"
     redis_url: str = "redis://localhost:6379/0"
