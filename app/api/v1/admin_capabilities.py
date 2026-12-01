@@ -19,6 +19,7 @@ from app.services.admin_pricing import AdminPricingService
 from app.services.admin_promos import AdminPromoService
 from app.services.admin_runtime import AdminRuntimeService
 from app.services.browser_approval_policy import BrowserApprovalPolicy
+from app.services.email_auth_policy import EmailAuthPolicy
 from app.services.admin_security import AdminAuthService
 from app.services.admin_support import AdminSupportService
 
@@ -958,6 +959,24 @@ async def web_admin_browser_approval_limits(
 ) -> dict[str, Any]:
     result, replayed = await _commit(
         session, AdminRuntimeService.set_browser_approval_limits(
+            session, admin=context.account, requested=payload,
+            idempotency_key=_require_idempotency(idempotency_key),
+            request_id=_request_id(request), confirmed=_confirmed(confirmation),
+            step_up_valid=AdminAuthService.step_up_valid(context.session),
+        ),
+    )
+    return {**result, "idempotency_replayed": replayed}
+
+
+@router.post("/runtime/email-auth-limits")
+async def web_admin_email_auth_limits(
+    payload: EmailAuthPolicy, request: Request,
+    context: AdminRuntimeWriteDep, session: SessionDep,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    confirmation: Annotated[str | None, Header(alias="X-Admin-Confirm")] = None,
+) -> dict[str, Any]:
+    result, replayed = await _commit(
+        session, AdminRuntimeService.set_email_auth_limits(
             session, admin=context.account, requested=payload,
             idempotency_key=_require_idempotency(idempotency_key),
             request_id=_request_id(request), confirmed=_confirmed(confirmation),

@@ -30,6 +30,7 @@ from app.core.config import settings
 from app.core.telegram_browser_auth import verify_telegram_login_widget
 from app.db.models import User
 from app.db.web_auth_models import WebIdentity
+from app.services.email_auth_policy import configured_email_auth
 from app.services.web_identity import verified_telegram_identity, verified_web_identity
 from app.services.web_sessions import (
     assert_first_party, current_web_user_id, issue_web_session,
@@ -67,6 +68,12 @@ def _yandex_ready() -> bool:
         and redirect.netloc.lower() == public.netloc.lower()
         and redirect.path == "/api/v1/web-auth/yandex/callback"
     )
+
+
+def _yandex_canonical_host(request: Request) -> bool:
+    # The state cookie is host-only. Never start OAuth on a different host
+    # or try to transfer an authenticated linking session between origins.
+    return request.url.netloc.lower() == urlsplit(settings.web_auth_yandex_redirect_uri).netloc.lower()
 
 
 def _normalized_email(raw: str) -> str:
@@ -188,14 +195,14 @@ class TelegramVerify(BaseModel):
 
 
 @router.get("/config")
-async def web_auth_config(response: Response) -> dict[str, object]:
+async def web_auth_config(request: Request, response: Response) -> dict[str, object]:
     response.headers["Cache-Control"] = "no-store"
     return {
         "ok": True,
         "providers": {
             "telegram": bool(settings.bot_token and settings.bot_username),
             "email": _email_ready(),
-            "yandex": _yandex_ready(),
+            "yandex": _yandex_ready() and _yandex_canonical_host(request),
         },
         "bot_username": settings.bot_username.strip().lstrip("@") if settings.bot_token else "",
     }
@@ -222,7 +229,7 @@ async def web_auth_me(request: Request, session: SessionDep, response: Response)
 
 
 @router.post("/email/request")
-async def request_email_code(payload: EmailStart, request: Request) -> dict[str, object]:
+async def request_email_code(payload: EmailStart, request: Request, session: SessionDep) -> dict[str, object]:
     assert_first_party(request)
     if not _email_ready():
         raise HTTPException(503, "Вход по почте ещё не настроен")
@@ -232,12 +239,17 @@ async def request_email_code(payload: EmailStart, request: Request) -> dict[str,
     ip = request.client.host if request.client else "unknown"
     ip_digest = hashlib.sha256(ip.encode()).hexdigest()
     try:
-        per_ip = await redis.incr("roxy:email:ip:" + ip_digest)
-        if per_ip == 1:
-            await redis.expire("roxy:email:ip:" + ip_digest, 3600)
-        if per_ip > 15:
+        policy = await configured_email_auth(session)
+        per_ip = await redis.eval(
+            "local n=redis.call('INCR',KEYS[1]); "
+            "if n==1 then redis.call('EXPIRE',KEYS[1],tonumber(ARGV[1])) end; return n",
+            1, f"roxy:email:ip:{policy.revision}:" + ip_digest, policy.window_seconds,
+        )
+        if int(per_ip) > policy.network_limit:
             raise HTTPException(429, "Слишком много запросов")
-        admitted = await redis.set("roxy:email:cooldown:" + key, "1", nx=True, ex=75)
+        admitted = await redis.set(
+            "roxy:email:cooldown:" + key, "1", nx=True, ex=policy.cooldown_seconds,
+        )
         if not admitted:
             raise HTTPException(429, "Запросите код немного позже")
         code = f"{secrets.randbelow(1_000_000):06d}"
@@ -312,6 +324,8 @@ async def yandex_start(
 ) -> RedirectResponse:
     if not _yandex_ready():
         raise HTTPException(503, "Вход через Яндекс ещё не настроен")
+    if not _yandex_canonical_host(request):
+        raise HTTPException(403, "Вход через Яндекс доступен на основном домене")
     owner = await current_web_user_id(request) if link else None
     if link and owner is None:
         raise HTTPException(401, "Сначала войдите в аккаунт для привязки")
@@ -345,6 +359,8 @@ async def yandex_callback(
     code: str = Query(default="", max_length=2000),
     error: str = Query(default="", max_length=100),
 ) -> RedirectResponse:
+    if not _yandex_canonical_host(request):
+        raise HTTPException(401, "OAuth callback origin verification failed")
     state_cookie = str(request.cookies.get("roxy_yandex_state") or "")
     if not state or not state_cookie or not hmac.compare_digest(state, state_cookie):
         raise HTTPException(401, "OAuth state verification failed")

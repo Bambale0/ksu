@@ -200,6 +200,9 @@ ACTION_POLICIES: dict[str, AdminActionPolicy] = {
     "runtime.browser_approval_limits": AdminActionPolicy(
         "runtime.manage", confirmation_required=True, step_up_required=True
     ),
+    "runtime.email_auth_limits": AdminActionPolicy(
+        "runtime.manage", confirmation_required=True, step_up_required=True
+    ),
     "runtime.prompt_tool_routes": AdminActionPolicy(
         "runtime.manage", confirmation_required=True, step_up_required=True
     ),
