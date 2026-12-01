@@ -85,32 +85,62 @@ def _otp_digest(email: str, otp: str) -> str:
     ).hexdigest()
 
 
+# These are public, existing Mini App routes; only same-origin navigation is allowed.
+_RESUME_ROUTES = {
+    "/mini-app", "/mini-app/account", "/mini-app/actions", "/mini-app/ai-reference",
+    "/mini-app/batch", "/mini-app/creator-partnership", "/mini-app/downloads",
+    "/mini-app/history-manager", "/mini-app/notifications", "/mini-app/partner-wallet",
+    "/mini-app/payments", "/mini-app/pinterest-flow", "/mini-app/pinterest-repeat",
+    "/mini-app/presets", "/mini-app/promocodes", "/mini-app/prompt-tools",
+    "/mini-app/remix", "/mini-app/repeat", "/mini-app/settings",
+    "/mini-app/subscriptions", "/mini-app/support", "/mini-app/trend",
+}
+_MAIN_ROUTES = {"home", "feed", "catalog", "create", "ai-chat", "history", "profile", "partners"}
+_RESUME_PARAMS = {
+    "route", "id", "token", "generation", "action", "action_context_id",
+    "create_media", "startapp", "start_payload", "ref", "onboarding", "start",
+    "tgWebAppStartParam", "model", "model_id", "media", "tab", "source",
+    "surface", "scenario", "mode", "workflow", "provider",
+}
+
+
 def _target_path(raw: str | None) -> str:
-    """Only known studio routes and bounded public launch parameters."""
+    """Preserve bounded launch selectors only on known same-origin routes."""
+    raw = str(raw or "")
+    if len(raw) > 1000 or any(ord(char) < 32 or ord(char) == 127 for char in raw):
+        return "/mini-app/"
+    if not raw.startswith("/mini-app") or "\\" in raw:
+        return "/mini-app/"
     try:
-        parsed = urlsplit(str(raw or "").strip())
+        parsed = urlsplit(raw)
+        params = dict(parse_qsl(parsed.query, max_num_fields=40))
     except ValueError:
         return "/mini-app/"
     path = parsed.path.rstrip("/")
-    if parsed.scheme or parsed.netloc or parsed.fragment or path not in {"/mini-app", "/mini-app/trend"}:
+    if parsed.scheme or parsed.netloc or parsed.fragment or path not in _RESUME_ROUTES:
         return "/mini-app/"
-    params = dict(parse_qsl(parsed.query))
-    query = {}
     if path == "/mini-app/trend":
         try:
-            query["id"] = str(UUID(params.get("id", "")))
+            params["id"] = str(UUID(params.get("id", "")))
         except (ValueError, TypeError, AttributeError):
             return "/mini-app/"
-    else:
-        route = params.get("route")
-        if route in {"create", "profile", "partners"}:
-            query["route"] = route
-        if route == "create" and params.get("create_media") in {"image", "video"}:
-            query["create_media"] = params["create_media"]
-    for key in ("startapp", "start_payload", "ref"):
-        value = params.get(key)
-        if value and len(value) <= 256:
-            query[key] = value
+    query = {}
+    for key, value in params.items():
+        if key not in _RESUME_PARAMS or not value or len(value) > 512:
+            continue
+        if key in {"startapp", "start_payload", "ref"} and len(value) > 256:
+            continue
+        if key == "route" and (path != "/mini-app" or value not in _MAIN_ROUTES):
+            continue
+        if key == "create_media" and (
+            path != "/mini-app" or params.get("route") != "create" or value not in {"image", "video"}
+        ):
+            continue
+        if key == "provider" and (
+            path != "/mini-app/payments" or value not in {"card", "cryptobot"}
+        ):
+            continue
+        query[key] = value
     return path + "/" + ("?" + urlencode(query) if query else "")
 
 

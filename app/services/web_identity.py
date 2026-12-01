@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import User
 from app.db.web_auth_models import WebIdentity
 from app.services.users import UserService
-from app.services.wallet import WalletService
 
 
 async def verified_web_identity(
@@ -61,7 +60,7 @@ async def verified_web_identity(
         )
         session.add(user)
         await session.flush()
-        await WalletService.ensure_wallet(session, user.id)
+        await UserService.initialize_registration_wallet(session, user)
 
     session.add(WebIdentity(
         user_id=user.id,
