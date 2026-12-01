@@ -28,8 +28,12 @@ def test_yookassa_is_primary_and_lava_is_reserve_for_new_mini_app_checkout() -> 
     assert '/api/v1/payments/crypto/2328/packages' not in quick_wallet
     assert 'ЮKassa остаётся основным способом' in quick_wallet
     assert 'Резервная оплата · Lava Top' in quick_wallet
-    assert '/mini-app/payments/?provider=card' in quick_wallet
-    assert '/mini-app/payments/?provider=cryptobot' in quick_wallet
+    assert 'openWebPayments("card")' in quick_wallet
+    assert 'openWebPayments("cryptobot")' in quick_wallet
+    telegram = (ROOT / "frontend/mini-app/lib/telegram.ts").read_text(encoding="utf-8")
+    assert 'native ? "/login?section=payments" : "/mini-app/payments/"' in telegram
+    assert 'url.searchParams.set("provider", provider)' in telegram
+    assert 'if (native) openExternalLink(url.href)' in telegram
     assert 'Оплатить криптой · CryptoBot' in quick_wallet
 
     root_api = (ROOT / "frontend/mini-app/lib/api.ts").read_text(encoding="utf-8")

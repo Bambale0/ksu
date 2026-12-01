@@ -56,6 +56,12 @@ function safeFile(urlPath) {
 }
 
 const server = createServer((req, res) => {
+  // Unmocked web-auth endpoints represent an older API, not an HTML app page.
+  if ((req.url || '').startsWith('/api/v1/web-auth/')) {
+    res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({detail:'Not found'}));
+    return;
+  }
   const file = safeFile(req.url || '/');
   if (!file || !existsSync(file)) {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });

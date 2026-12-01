@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -40,10 +39,10 @@ def _values() -> dict:
 
 
 @pytest.mark.asyncio
-async def test_required_personalization_does_not_hide_template_from_public_catalog() -> None:
+async def test_required_personalization_does_not_hide_template_from_public_catalog(empty_reference_session) -> None:
     recipe = _recipe()
     item = SimpleNamespace(id=uuid4(), title="Personalized photo", created_at=datetime.now(timezone.utc))
-    view = await TrendWorkflowService.public_trend_view(AsyncMock(), item, recipe)
+    view = await TrendWorkflowService.public_trend_view(empty_reference_session, item, recipe)
     assert view["workflow_type"] == "sequential_photo_video"
     assert len(view["steps"][0]["inputs"]) == 4
     assert [step["preview_url"] for step in view["steps"]] == [

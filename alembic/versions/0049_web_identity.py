@@ -2,8 +2,8 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0048_web_identity"
-down_revision = "0047_card_webhook_event_reviews"
+revision = "0049_web_identity"
+down_revision = "0048_template_image"
 branch_labels = None
 depends_on = None
 

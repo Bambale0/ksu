@@ -87,7 +87,7 @@ async function mockRoxy(page, { safeArea = { top: 0, bottom: 0, left: 0, right: 
         contentSafeAreaInset: insets,
         viewportStableHeight: window.innerHeight,
         ready() {}, expand() {}, close() {}, onEvent() {}, offEvent() {},
-        openLink() {},
+        openLink(url) { (window.__qaExternalLinks ||= []).push(url); },
         BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
         HapticFeedback: { impactOccurred() {}, notificationOccurred() {}, selectionChanged() {} },
       },
@@ -240,12 +240,20 @@ test('landscape iPhone keeps navigation compact', async ({ page }) => {
   expect(navBox.height).toBeLessThanOrEqual(68);
 });
 
-test('tablet balance button opens payments page inside viewport', async ({ page }) => {
+test('tablet balance button hands off to browser and payments page fits viewport', async ({ page }) => {
   await page.setViewportSize({ width: 834, height: 1194 });
   const fixture = await mockRoxy(page);
   await page.goto('/mini-app/?route=home');
   await expectApplicationSurfaceReady(page, fixture);
+  const home = page.url();
   await page.locator('.balance-button').click();
+  await expect.poll(() => page.evaluate(() => window.__qaExternalLinks || [])).toEqual([
+    new URL('/login?section=payments', home).href,
+  ]);
+  await expect(page).toHaveURL(home);
+  // The browser approval and post-auth redirect are exercised separately in
+  // public-site-entrypoints.spec.mjs; retain the payment layout assertions here.
+  await page.goto('/mini-app/payments/');
   await expect(page).toHaveURL(/\/mini-app\/payments\//);
   await expect(page.getByRole('button', { name: 'Lava Top · резерв', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ЮKassa', exact: true })).toHaveClass(/active/);

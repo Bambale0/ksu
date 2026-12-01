@@ -54,12 +54,15 @@ def _email_ready() -> bool:
 
 
 def _yandex_ready() -> bool:
-    if not settings.web_auth_yandex_client_id or not settings.web_auth_yandex_redirect_uri:
+    if not (settings.web_auth_yandex_client_id and settings.web_auth_yandex_client_secret
+            and settings.web_auth_yandex_redirect_uri):
         return False
     redirect = urlsplit(settings.web_auth_yandex_redirect_uri)
     public = urlsplit(settings.public_base_url)
     return (
-        redirect.scheme == "https"
+        redirect.scheme == public.scheme == "https"
+        and not redirect.username and not redirect.password
+        and not redirect.query and not redirect.fragment
         and bool(public.netloc)
         and redirect.netloc.lower() == public.netloc.lower()
         and redirect.path == "/api/v1/web-auth/yandex/callback"

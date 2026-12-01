@@ -400,11 +400,41 @@ test('trend carousels hide browser scrollbars and expose working next/previous c
     await expect.poll(() => track.evaluate(node => node.scrollLeft)).toBeLessThan(2);
     await expect(previous).toBeDisabled();
     // Reach the actual far edge, including a partially visible final card.
+    // Wait for snap geometry and the React edge state to agree before deciding
+    // whether another click is possible. A scrollLeft change alone can precede
+    // the final scroll event and leave isEnabled() temporarily stale.
+    async function settledEdge() {
+      let state;
+      await expect.poll(async () => {
+        state = await track.evaluate(async node => {
+          const sample = () => ({
+            left: node.scrollLeft,
+            remaining: node.scrollWidth - node.clientWidth - node.scrollLeft,
+            disabled: node.parentElement.querySelector('.trend-carousel-arrow.next').disabled,
+          });
+          let last = sample();
+          let stable = true;
+          for (let frame = 0; frame < 4; frame++) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const current = sample();
+            if (Math.abs(current.left - last.left) > 0.1 ||
+                Math.abs(current.remaining - last.remaining) > 0.1 ||
+                current.disabled !== last.disabled) stable = false;
+            last = current;
+          }
+          return { ...last, stable };
+        });
+        return state.stable && state.disabled === (state.remaining <= 1);
+      }).toBe(true);
+      return state;
+    }
     const count = await track.locator(':scope > *').count();
-    for (let i = 0; i < count && await next.isEnabled(); i++) {
-      const before = await track.evaluate(node => node.scrollLeft);
+    for (let i = 0; i < count; i++) {
+      const before = await settledEdge();
+      if (before.remaining <= 1) break;
+      await expect(next).toBeEnabled();
       await next.click();
-      await expect.poll(() => track.evaluate(node => node.scrollLeft)).toBeGreaterThan(before);
+      await expect.poll(() => track.evaluate(node => node.scrollLeft)).toBeGreaterThan(before.left);
     }
     await expect(next).toBeDisabled();
     await expect.poll(() => track.evaluate(node => Math.abs(node.scrollWidth - node.clientWidth - node.scrollLeft))).toBeLessThanOrEqual(1);

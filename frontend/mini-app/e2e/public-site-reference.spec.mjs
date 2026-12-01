@@ -148,7 +148,11 @@ for (const width of [320,390,768,1440,1648]) {
 
 test('original Mini App promos retain their whole image and partner destination',async({page})=>{
   await page.setViewportSize({width:390,height:844});
+  // This scenario verifies navigation, not entrance animation. Keep real clicks
+  // while disabling smooth scrolling and animated ancestor geometry in WebKit.
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.addInitScript(()=>sessionStorage.setItem('__roxy_browser_init_data_v1',JSON.stringify({initData:'query_id=fixture&hash=fixture',expiresAt:Date.now()+60000})));
+  await page.route('**/api/v1/web-auth/me',route=>route.fulfill({status:404,json:{detail:'legacy deployment'}}));
   await page.route('**/api/v1/me',route=>route.fulfill({json:{id:'fixture',telegram_id:42}}));
   await page.goto('/?ref=QA&unknown=discard');
   for(const selector of ['#creators .promo-art','.final-section .promo-art']){
@@ -163,7 +167,11 @@ test('original Mini App promos retain their whole image and partner destination'
     await link.click();
     await expect(page.locator('body')).toHaveAttribute('data-page','partners');
     await expect(page.locator('.partner-story .button-primary')).toHaveAttribute('href','/login?section=partners&ref=QA');
-    await page.locator('.partner-story .button-primary').click();
+    const partnerCTA=page.locator('.partner-story .button-primary');
+    await partnerCTA.scrollIntoViewIfNeeded();
+    await expect(partnerCTA).toBeVisible();
+    await partnerCTA.click();
+    await expect(page).toHaveURL(/\/login\?section=partners&ref=QA$/);
     await expect(page.locator('body')).toHaveAttribute('data-page','login');
     await expect(page.locator('#login-continue')).toHaveAttribute('href','/mini-app/?route=partners&ref=QA');
     await page.goBack();

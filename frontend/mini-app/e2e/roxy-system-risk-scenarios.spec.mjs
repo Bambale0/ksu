@@ -388,7 +388,12 @@ const cases = [
     await expect(page.getByText('Работа опубликована в ленте и профиле')).toBeVisible();
   } },
   { name: 'wallet-yookassa-package', route: 'home', run: async (page) => {
+    const sourceUrl = page.url();
     await page.locator('.balance-button').click();
+    await expect.poll(() => page.evaluate(() => window.__lastOpenedLink)).toBe(new URL('/login?section=payments', sourceUrl).href);
+    await expect(page).toHaveURL(sourceUrl);
+    // Verify the payment surface independently of the mocked native handoff.
+    await page.goto('/mini-app/payments/');
     await expect(page.getByRole('heading', { name: 'Выберите пакет', exact: true })).toBeVisible();
     await expect(page.getByText(/100 ROX/).first()).toBeVisible();
   } },

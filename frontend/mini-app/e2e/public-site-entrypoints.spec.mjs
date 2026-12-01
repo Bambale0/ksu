@@ -4,6 +4,7 @@ const tools = ['photo','video','text','own-photo','reference'];
 const trend = '11111111-1111-4111-8111-111111111111';
 
 async function widget(page, options={}) {
+  await page.route('**/api/v1/browser-auth/approval/status',route=>route.fulfill({status:404,json:{detail:'legacy deployment'}}));
   await page.route('**/api/v1/web-auth/me',route=>route.fulfill({json:{authenticated:false}}));
   await page.route('**/api/v1/web-auth/config',route=>route.fulfill({
     status:options.configStatus || 200,
@@ -162,4 +163,84 @@ test('cookie session takes precedence over old browser credential and permits pr
   await page.locator('#login-code-form button').click();
   await expect(page).toHaveURL(/login\?linked=1$/);
   expect(linked).toBe(true);
+});
+
+
+test('Telegram chat approval resumes after reload and opens the browser topup page', async ({page}) => {
+  const ticket={status:'pending',url:'https://t.me/RoxyTestBot?start=auth_'+ 'a'.repeat(43),code:'123456',expires_in:300,purpose:'payments'};
+  let current={status:'idle'}, starts=0, claims=0, widgetLoads=0;
+  await page.route('https://telegram.org/js/telegram-widget.js**', route=>{widgetLoads++;return route.abort();});
+  await page.route('**/api/v1/browser-auth/approval/status',route=>route.fulfill({json:current}));
+  await page.route('**/api/v1/browser-auth/approval/start',route=>{
+    starts++;
+    expect(route.request().postDataJSON()).toEqual({purpose:'payments'});
+    current=ticket;
+    return route.fulfill({json:ticket});
+  });
+  await page.route('**/api/v1/browser-auth/approval/claim',route=>{
+    claims++;
+    return route.fulfill({json:{ok:true,init_data:'query_id=browser-approval&hash=fixture',expires_in:86400,purpose:'payments'}});
+  });
+  await page.route('**/mini-app/payments/?provider=cryptobot',route=>route.fulfill({contentType:'text/html',body:'<h1>Пополнение ROX</h1>'}));
+  await page.goto('/login?section=payments&provider=cryptobot');
+  await page.getByRole('button',{name:'Войти через Telegram'}).click();
+  await expect(page.locator('.approval-code')).toHaveText('123456');
+  await expect(page.getByRole('link',{name:'Открыть Telegram'})).toHaveAttribute('href',ticket.url);
+  await expect(page.getByRole('link',{name:'Открыть Telegram'})).toHaveAttribute('target','_blank');
+  await expect(page.getByRole('link',{name:'Открыть Telegram'})).toHaveAttribute('rel','noopener noreferrer');
+  await page.reload();
+  await expect(page.locator('.approval-code')).toHaveText('123456');
+  expect(starts).toBe(1);
+  current={...ticket,status:'approved'};
+  await expect(page).toHaveURL(/\/mini-app\/payments\/\?provider=cryptobot$/);
+  expect(claims).toBe(1);
+  expect(widgetLoads).toBe(0);
+  expect(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('__roxy_browser_init_data_v1')).initData)).toBe('query_id=browser-approval&hash=fixture');
+});
+
+test('Telegram chat rejection never creates a session',async({page})=>{
+  const ticket={status:'pending',url:'https://t.me/RoxyTestBot?start=auth_'+ 'b'.repeat(43),code:'654321',expires_in:300,purpose:'studio'};
+  let current={status:'idle'};
+  await page.route('**/api/v1/browser-auth/approval/status',route=>route.fulfill({json:current}));
+  await page.route('**/api/v1/browser-auth/approval/start',route=>{current=ticket;return route.fulfill({json:ticket});});
+  await page.goto('/login');
+  await page.getByRole('button',{name:'Войти через Telegram'}).click();
+  await expect(page.locator('.approval-code')).toHaveText('654321');
+  current={status:'denied'};
+  await expect(page.getByRole('button',{name:'Войти через Telegram'})).toBeVisible({timeout:6000});
+  expect(await page.evaluate(()=>sessionStorage.getItem('__roxy_browser_init_data_v1'))).toBeNull();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('chat approval restores the requested same-origin route and consumes its resume marker',async({page})=>{
+  const ticket={status:'approved',url:'https://t.me/RoxyTestBot?start=auth_'+ 'c'.repeat(43),code:'123456',expires_in:300,purpose:'studio'};
+  const destination='/mini-app/?route=history&startapp=ref_777';
+  await page.addInitScript(({destination})=>{
+    if(location.pathname==='/login') sessionStorage.setItem('__roxy_browser_resume_v1',destination);
+  },{destination});
+  await page.route('**/api/v1/browser-auth/approval/status',route=>route.fulfill({json:ticket}));
+  await page.route('**/api/v1/browser-auth/approval/claim',route=>route.fulfill({json:{ok:true,init_data:'query_id=browser-approval&hash=fixture',expires_in:86400,purpose:'studio'}}));
+  await page.route('**/mini-app/?route=history&startapp=ref_777',route=>route.fulfill({contentType:'text/html',body:'<h1>История</h1>'}));
+  await page.goto('/login?resume=1');
+  await expect(page).toHaveURL(new RegExp('/mini-app/\\?route=history&startapp=ref_777$'));
+  expect(await page.evaluate(()=>sessionStorage.getItem('__roxy_browser_resume_v1'))).toBeNull();
+});
+
+
+test('configured web login uses chat approval to issue a cookie without legacy credentials',async({page})=>{
+  const ticket={status:'approved',url:'https://t.me/RoxyTestBot?start=auth_'+ 'd'.repeat(43),code:'123456',expires_in:300,purpose:'studio'};
+  let claims=0;
+  await page.route('**/api/v1/web-auth/me',route=>route.fulfill({json:{authenticated:false}}));
+  await page.route('**/api/v1/web-auth/config',route=>route.fulfill({json:{providers:{telegram:true,yandex:true,email:false},bot_username:'RoxyTestBot'}}));
+  await page.route('**/api/v1/browser-auth/approval/status',route=>route.fulfill({json:ticket}));
+  await page.route('**/api/v1/browser-auth/approval/claim-web',route=>{
+    claims++;
+    return route.fulfill({json:{ok:true,web_session:true,user_id:'11111111-1111-4111-8111-111111111111',purpose:'studio'},headers:{'set-cookie':'roxy_web_session=fixture-cookie; Path=/; HttpOnly; SameSite=Lax'}});
+  });
+  await page.route('**/mini-app/?route=partners&ref=QA',route=>route.fulfill({contentType:'text/html',body:'<h1>Партнёры</h1>'}));
+  await page.goto('/login?section=partners&ref=QA');
+  await expect(page).toHaveURL(/\/mini-app\/\?route=partners&ref=QA$/);
+  expect(claims).toBe(1);
+  expect(await page.evaluate(()=>sessionStorage.getItem('__roxy_browser_init_data_v1'))).toBeNull();
+  expect((await page.context().cookies()).some(c=>c.name==='roxy_web_session' && c.httpOnly)).toBe(true);
 });

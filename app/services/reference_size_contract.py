@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.reference_models import UserReference
+from app.db.reference_models import TemplateImageReference, UserReference
 from app.services.model_catalog import InvalidModelParametersError, ModelSpec
 from app.services.model_ui_contract import build_public_model_ui_schema
 from app.services.template_audio import TemplateAudioService
@@ -57,7 +57,7 @@ async def validate_reference_sizes(
     Product-owned uploads have measured sizes. The user id is either passed by the
     create boundary or inherited from the authenticated request session. Public
     catalog/trend rendering and anonymous quotes validate product-owned template
-    audio sizes, but never search another user's
+    audio and image sizes, but never search another user's
     reference library by URL. Manual URLs have no trusted byte metadata and remain
     subject to provider/model-specific validation.
     """
@@ -94,6 +94,10 @@ async def validate_reference_sizes(
         return
 
     rows = list(durable_rows)
+    rows.extend((await session.scalars(select(TemplateImageReference).where(
+        TemplateImageReference.status == "ready",
+        TemplateImageReference.source_url.in_(list(limits_by_url)),
+    ))).all())
     if spec.id == "kling-4.0":
         from app.services.template_video import TemplateVideoService
 

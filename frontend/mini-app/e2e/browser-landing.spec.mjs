@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 async function loginFixture(page) {
+  await page.route('**/api/v1/web-auth/me',route=>route.fulfill({status:404,json:{detail:'legacy deployment'}}));
+  await page.route('**/api/v1/web-auth/config',route=>route.fulfill({status:404,json:{detail:'legacy deployment'}}));
+  // These cases explicitly exercise the rolling-upgrade legacy widget path.
+  // The current chat-approval path is covered in public-site-entrypoints.spec.mjs.
+  await page.route('**/api/v1/browser-auth/approval/status', route => route.fulfill({ status: 404, json: { detail: 'legacy deployment' } }));
   await page.route('**/api/v1/browser-auth/config', route => route.fulfill({ json: { bot_username: 'RoxyTestBot' } }));
   await page.route('https://telegram.org/js/telegram-widget.js?22', route => route.fulfill({
     contentType: 'application/javascript', body: 'window.__roxyWidgetLoaded = true;',

@@ -264,6 +264,29 @@ async def test_template_audio_uses_model_size_limit_even_without_personal_owner(
 
 
 @pytest.mark.asyncio
+async def test_template_image_uses_model_size_limit_without_personal_owner():
+    from app.db.reference_models import TemplateImageReference
+    from app.services.model_catalog import InvalidModelParametersError, ModelCatalog
+    from app.services.reference_size_contract import validate_reference_sizes
+
+    async with SessionFactory() as session:
+        asset = TemplateImageReference(
+            source_url=f'https://cdn.example.invalid/{uuid.uuid4()}.png',
+            content_type='image/png', width=1024, height=1024,
+            size_bytes=30 * 1024 * 1024,
+        )
+        session.add(asset)
+        await session.flush()
+        params = {'reference_image_urls': [asset.source_url]}
+        spec = ModelCatalog.get('seedance-2.5')
+        await validate_reference_sizes(session, spec=spec, parameters=params)
+        asset.size_bytes += 1
+        await session.flush()
+        with pytest.raises(InvalidModelParametersError, match='reference_image_urls reference exceeds 30 MB'):
+            await validate_reference_sizes(session, spec=spec, parameters=params)
+
+
+@pytest.mark.asyncio
 async def test_preset_save_and_disposal_are_serialized_in_both_orders():
     import asyncio
     from app.db.reference_models import TemplateAudioReference
