@@ -6,6 +6,12 @@ on:
   pull_request:
     paths:
       - "frontend/mini-app/**"
+      - "app/services/trend_reference*.py"
+      - "app/services/trends.py"
+      - "app/api/v1/admin_trends.py"
+      - "scripts/audit_named_trends.py"
+      - "tests/test_trend_reference*.py"
+      - "tests/test_trend_named_references.py"
       - "Dockerfile"
       - "docker-compose.yml"
       - ".github/workflows/deploy-production.yml"
