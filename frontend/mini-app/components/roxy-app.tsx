@@ -280,7 +280,7 @@ export function RoxyApp() {
   const loadProfile = useCallback(async () => {
     const [works, publications] = await Promise.all([
       api.generations("limit=24&status=succeeded"),
-      me ? api.profileFeed(String(me.telegram_id), 0) : Promise.resolve({ items: [] as FeedCard[] }),
+      me ? api.profileFeed(me.telegram_id ? String(me.telegram_id) : me.id, 0) : Promise.resolve({ items: [] as FeedCard[] }),
     ]);
     setProfileWorks(works.items);
     setProfilePublications(publications.items);

@@ -516,7 +516,7 @@ export function RoxySocialApp() {
   const loadProfile = useCallback(async () => {
     const [works, publications, promo] = await Promise.all([
       api.generations("limit=36&status=succeeded"),
-      me ? api.profileFeed(String(me.telegram_id), 0) : Promise.resolve({ items: [] as FeedCard[] }),
+      me ? api.profileFeed(me.telegram_id ? String(me.telegram_id) : me.id, 0) : Promise.resolve({ items: [] as FeedCard[] }),
       api.activePromo().catch(() => null),
     ]);
     const ownPublished = works.items.filter(isPublishedGeneration);

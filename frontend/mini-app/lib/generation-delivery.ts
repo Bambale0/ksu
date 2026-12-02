@@ -47,9 +47,9 @@ export function signedUserHint(): number | null {
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
-export function readPendingGenerationIds(telegramId: number): string[] {
+export function readPendingGenerationIds(ownerKey: string | number): string[] {
   try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(KEY + telegramId) || "[]");
+    const value: unknown = JSON.parse(window.localStorage.getItem(KEY + ownerKey) || "[]");
     if (!Array.isArray(value)) return [];
     const now = Date.now();
     return [...new Set(value
@@ -73,10 +73,10 @@ export type GenerationDeliveryUpdate = {
 };
 
 
-export function savePendingGenerationIds(telegramId: number, ids: string[]): void {
+export function savePendingGenerationIds(ownerKey: string | number, ids: string[]): void {
   try {
     const now = Date.now();
-    const value: unknown = JSON.parse(window.localStorage.getItem(KEY + telegramId) || "[]");
+    const value: unknown = JSON.parse(window.localStorage.getItem(KEY + ownerKey) || "[]");
     const previous = new Map<string, number>();
     if (Array.isArray(value)) {
       for (const entry of value) {
@@ -87,7 +87,7 @@ export function savePendingGenerationIds(telegramId: number, ids: string[]): voi
     }
     const unique = [...new Set(ids.filter(isGenerationId))];
     const tasks = unique.map((id) => ({ id, at: previous.get(id) || now }));
-    window.localStorage.setItem(KEY + telegramId, JSON.stringify(tasks));
+    window.localStorage.setItem(KEY + ownerKey, JSON.stringify(tasks));
   } catch {
     // Storage restrictions must not interrupt generation or live polling.
   }
