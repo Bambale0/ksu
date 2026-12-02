@@ -9,9 +9,9 @@
   }
   const trend = query.get("trend") || "";
   const validTrend = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(trend);
-  const payment = query.get("section") === "payments" && !validTrend;
-  const target = new URL(validTrend ? "/mini-app/trend/" : payment ? "/mini-app/payments/" : "/mini-app/", location.origin);
-  if (payment && ["card","cryptobot"].includes(query.get("provider"))) target.searchParams.set("provider",query.get("provider"));
+  const requestedPayment = query.get("section") === "payments" && !validTrend;
+  const target = new URL(validTrend ? "/mini-app/trend/" : requestedPayment ? "/mini-app/payments/" : "/mini-app/", location.origin);
+  if (requestedPayment && ["card","cryptobot"].includes(query.get("provider"))) target.searchParams.set("provider",query.get("provider"));
   if (validTrend) target.searchParams.set("id", trend);
   else {
     const tool = query.get("tool") || "";
@@ -46,6 +46,7 @@
   }
   const resumed = resumeDestination();
   const destination = resumed || target.pathname + target.search;
+  const payment = new URL(destination, location.origin).pathname === "/mini-app/payments/";
   const status = document.getElementById("login-status");
   const widget = document.getElementById("login-widget");
   const retry = document.getElementById("login-retry");
