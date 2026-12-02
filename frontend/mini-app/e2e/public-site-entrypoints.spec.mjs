@@ -54,16 +54,17 @@ test('chosen trend opens standalone login and returns to exact trend only after 
   }));
   let writes=0;
   let authenticatedProbes=0;
-  await page.route('**/api/v1/web-auth/me',async route=>{
-    const headers=await route.request().allHeaders();
-    const authenticated=(headers.cookie || "").split(/;\s*/).includes("roxy_web_session=fixture-cookie");
-    if(authenticated) authenticatedProbes++;
-    return route.fulfill({json:{authenticated,user_id:authenticated?"11111111-1111-4111-8111-111111111111":null}});
+  await page.context().addCookies([{name:'roxy_e2e_cookie_fixture',value:'1',url:'http://127.0.0.1:3017/',httpOnly:true,sameSite:'Lax'}]);
+  await page.route('**/api/v1/web-auth/me',route=>route.continue());
+  page.on('response',async response=>{
+    if(new URL(response.url()).pathname==='/api/v1/web-auth/me' && response.ok()) {
+      try { if((await response.json()).authenticated===true) authenticatedProbes++; } catch {}
+    }
   });
   await page.route('**/api/v1/web-auth/telegram',route=>{
     writes++;
     expect(route.request().postDataJSON().telegram_auth.id).toBe(42);
-    return route.fulfill({json:{ok:true,user_id:'11111111-1111-4111-8111-111111111111'},headers:{'set-cookie':'roxy_web_session=fixture-cookie; Path=/; HttpOnly; SameSite=Lax'}});
+    return route.continue();
   });
   await page.route('**/api/v1/me',route=>route.fulfill({json:{id:'synthetic',telegram_id:42}}));
   await page.goto('/gallery?ref=QA&unknown=discard');

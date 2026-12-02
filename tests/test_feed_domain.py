@@ -742,3 +742,54 @@ async def test_history_hiding_does_not_unpublish_feed_item() -> None:
             viewer_user_id=author.id,
         )
         assert card["id"] == str(generation.id)
+
+
+@pytest.mark.asyncio
+async def test_web_only_author_public_profile_feed_by_uuid_keeps_private_works_hidden() -> None:
+    from fastapi import HTTPException
+    from app.api.v1.feed import profile_feed
+
+    async with SessionFactory() as session:
+        author = User(telegram_id=None, first_name="Web author")
+        session.add(author)
+        await session.flush()
+        viewer = await _user(session, "Viewer")
+        visible = await _ready_generation(session, author)
+        private = await _ready_generation(session, author)
+        await FeedService.share_to_feed(session, generation_id=visible.id,
+                                        owner_user_id=author.id, publication_scope="profile")
+        await session.commit()
+        result = await profile_feed(str(author.id), viewer, session, limit=20, offset=0)
+        assert result["author"]["id"] == str(author.id)
+        assert not result["author"]["referral_code"]
+        assert {card["id"] for card in result["items"]} == {str(visible.id)}
+        assert str(private.id) not in {card["id"] for card in result["items"]}
+        assert not result["items"][0]["author_referral_code"]
+        assert (await profile_feed(str(viewer.telegram_id), viewer, session, limit=20, offset=0))["author"]["id"] == str(viewer.id)
+        author.is_active = False
+        await session.commit()
+        with pytest.raises(HTTPException) as exc:
+            await profile_feed(str(author.id), viewer, session, limit=20, offset=0)
+        assert exc.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_feed_link_keeps_requested_post_or_remix_kind(monkeypatch) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from uuid import uuid4
+    from app.api.v1.feed import link
+    from app.services.feed_links import parse_feed_deep_link
+    from urllib.parse import parse_qs, urlparse
+
+    monkeypatch.setattr(settings, "bot_username", "RoxyExampleBot")
+    generation_id = uuid4()
+    monkeypatch.setattr(FeedService, "assert_surface_visible", AsyncMock(return_value=SimpleNamespace(id=generation_id)))
+    user = SimpleNamespace(telegram_id=123456)
+    for kind, expected in [("post", "feed"), ("remix", "remix")]:
+        result = await link(generation_id, user, AsyncMock(), kind=kind, surface="feed")
+        assert result["kind"] == kind
+        payload = parse_qs(urlparse(result["link"]).query)["start"][0]
+        parsed = parse_feed_deep_link(payload)
+        assert parsed.action == expected and parsed.generation_id == generation_id
+    assert (await link(generation_id, SimpleNamespace(telegram_id=None), AsyncMock(), kind="remix", surface="feed"))["link"] is None

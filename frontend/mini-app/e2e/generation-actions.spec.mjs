@@ -130,7 +130,10 @@ async function mockActionApp(page, { rejectContext = false, legacyAspectRatio = 
       },
     };
   }, {web});
-  if(web) await page.context().addCookies([{name:'roxy_web_session',value:'test-cookie',domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}]);
+  if(web) await page.context().addCookies([
+    {name:'roxy_e2e_cookie_fixture',value:'1',url:'http://127.0.0.1:3017/',httpOnly:true,sameSite:'Lax'},
+    {name:'roxy_web_session',value:'test-cookie',url:'http://127.0.0.1:3017/',httpOnly:true,sameSite:'Lax'},
+  ]);
 
   await page.route('https://cdn.roxy.local/**', (route) => route.fulfill({
     status: 200,
@@ -143,7 +146,8 @@ async function mockActionApp(page, { rejectContext = false, legacyAspectRatio = 
     const path = url.pathname;
     const method = route.request().method();
 
-    if (path === '/api/v1/web-auth/me') return json(route,{authenticated:web && (await route.request().allHeaders()).cookie?.includes('roxy_web_session=test-cookie'),user_id:'user_1'});
+    if (path === '/api/v1/web-auth/me') return web ? route.continue() : json(route,{authenticated:false});
+    if (web && path === '/api/v1/generations/gen_source/actions/remix' && method === 'POST') return route.continue();
     if (path === '/api/v1/generation-action-contexts/ctx_animate') {
       return json(route, contextFor('animate'));
     }
@@ -196,9 +200,10 @@ for (const web of [false,true]) test(web ? 'verified cookie session submits a de
   const request = await submitted;
   const body = request.postDataJSON();
   if(web) {
-    const headers=await request.allHeaders();
-    expect(headers.cookie).toContain('roxy_web_session=test-cookie');
-    expect(headers['x-telegram-init-data']).toBeUndefined();
+    // The real HTTP fixture returns 202 only with a valid Cookie and no Telegram header.
+    expect((await request.response()).status()).toBe(202);
+    expect((await request.allHeaders())['x-telegram-init-data']).toBeUndefined();
+    expect((await page.context().cookies()).some(c=>c.name==='roxy_web_session' && c.value==='test-cookie' && c.httpOnly)).toBe(true);
   }
   expect(body.model_id).toBe('nano-banana-edit');
   expect(body.prompt).toBe('Сделай платье синим');
