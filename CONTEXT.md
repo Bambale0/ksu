@@ -1,3 +1,10 @@
+## Active Fix — browser trend sharing (2026-12-02)
+
+- Baseline main and public release `e4e0f976998c41bf95cd7359dc1d8377a195c74b`. A trend user signed in through Google sees an English HTTP 409 when sharing or copying. Both controls use the same authenticated share endpoint, which currently requires a Telegram ID after public trend validation.
+- Keep the existing public-trend visibility check and Telegram referral contract. For a web-only account, use the configured canonical web origin and the existing shareable trend detail route. Reuse the share dialog so copying and opening an optional Telegram share are separate browser actions. No changes to attribution eligibility, pricing, generation, schema or admin controls.
+- Verify web-only and native response contracts, unpublished and missing-config cases, browser sharing and direct copy, receipt navigation through the existing Mini App gate, then exact-head CI/review. Rollback by reverting the patch.
+- Regression reproduced the 409. The fix adds an HTTPS canonical trend URL for web-only accounts, and retains the native Telegram payload. Public trend lookup remains authoritative, and only the validated public UUID can enter the sign-in URL when tab storage is unavailable. The new warning logs the trend ID and configuration failure category. Two-axis review ran against the deployed baseline.
+
 ## Active Feature Execution — canonical web referral entry (2026-12-02)
 
 - Baseline main `ecd1dbde524e66954af3052c3db6f8984be591b0`; Google PR #688 `ea84f9e8e497bf9cd420b53ba7858b1e2772a544`. Follow-up and verification ledger: [canonical web referral entry](docs/agents/EXECUTION/web-referral-entry-20261202.md).

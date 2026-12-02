@@ -53,7 +53,7 @@ test('direct trend entry preserves the target without copying it into the login 
   await expect(page.locator('#login-status')).toContainText('Подтверди вход');
   expect(page.url()).not.toContain(trend);
   await page.evaluate(() => { void window.onRoxyTelegramAuth({ id: 42, first_name: 'Test', auth_date: 1, hash: 'fixture' }); });
-  await page.waitForURL(url => url.pathname === '/mini-app/trend/');
+  await page.waitForURL(url => url.pathname === '/mini-app/trend/', { waitUntil: 'domcontentloaded' });
   expect(new URL(page.url()).searchParams.get('id')).toBe(trend);
   expect(new URL(page.url()).searchParams.get('startapp')).toBe('ref_777');
 });

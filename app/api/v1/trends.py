@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import select
 
 from app.api.deps import CurrentUserDep, RedisDep, SessionDep
+from app.core.config import settings
 from app.db.admin_models import AdminTrend
 from app.db.models import AdminAccount
 from app.services.admin_commands import AdminCommandLedger
@@ -28,6 +29,7 @@ from app.services.trend_workflows import TrendWorkflowConflict, TrendWorkflowSer
 from app.services.model_ui_contract import build_public_model_ui_schema
 from app.services.trends import TrendRecipeError, TrendService
 from app.services.wallet import InsufficientBalanceError
+from app.services.web_sessions import configured_first_party_origins
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/trends", tags=["trends"])
@@ -573,7 +575,7 @@ async def share_trend(
     user: CurrentUserDep,
     session: SessionDep,
 ) -> dict[str, str]:
-    """Return a canonical Telegram share link attributed to the current sharer."""
+    """Return a public trend share link for the current identity."""
 
     try:
         item = await TrendService.get_public(session, trend_id=trend_id)
@@ -582,11 +584,17 @@ async def share_trend(
 
     title = str(item.get("title") if isinstance(item, dict) else getattr(item, "title", "Тренд"))
     if user.telegram_id is None:
-        raise HTTPException(status_code=409, detail="Connect Telegram to share a Telegram trend link")
-    payload = trend_payload(trend_id, user.telegram_id)
-    link = bot_start_link(payload)
-    if not link:
-        raise HTTPException(status_code=503, detail="Public bot link is not configured")
+        origin = settings.public_base_url.rstrip("/")
+        if not origin.startswith("https://") or origin not in configured_first_party_origins():
+            logger.warning("trend_web_share_unavailable trend_id=%s reason=public_origin", trend_id)
+            raise HTTPException(status_code=503, detail="Публичная ссылка на тренд не настроена")
+        link = settings.webhook_url(f"/mini-app/trend/?id={trend_id}")
+        channel = "web"
+    else:
+        link = bot_start_link(trend_payload(trend_id, user.telegram_id))
+        if not link:
+            raise HTTPException(status_code=503, detail="Public bot link is not configured")
+        channel = "telegram"
 
     share_text = f"Попробуй тренд «{title}» в ROXY ✨"
     share_url = f"https://t.me/share/url?{urlencode({'url': link, 'text': share_text})}"
@@ -594,6 +602,7 @@ async def share_trend(
         "id": str(trend_id),
         "link": link,
         "copy_link": link,
+        "channel": channel,
         "share_text": share_text,
         "share_url": share_url,
     }
