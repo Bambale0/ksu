@@ -23,6 +23,7 @@ async function openProfile(page, { telegram = false, failLogout = false } = {}) 
   }, { native: telegram });
 
   const seen = [];
+  const profileKeys = [];
   let sessionActive = true;
 
   await page.route('**/api/v1/**', (route) => {
@@ -49,6 +50,10 @@ async function openProfile(page, { telegram = false, failLogout = false } = {}) 
       return json({ items: [], has_more: false, next_before: null });
     if (path === '/api/v1/feed')
       return json({ items: [] });
+    if (path.startsWith('/api/v1/profiles/') && path.endsWith('/feed')) {
+      profileKeys.push(path.split('/')[4]);
+      return json({items:[]}, profileKeys.at(-1)===(telegram?'777':WEB_ME.id)?200:404);
+    }
     if (path === '/api/v1/referrals/stats')
       return json({ referral_link: null, profile_link: null, promo_codes: [] });
     if (path === '/api/v1/promocodes/active')
@@ -62,6 +67,8 @@ async function openProfile(page, { telegram = false, failLogout = false } = {}) 
 
   await page.goto('/mini-app/?route=profile');
   await expect(page.locator('.profile-screen')).toBeVisible();
+  await expect.poll(()=>profileKeys.length).toBeGreaterThan(0);
+  expect(profileKeys.every(key=>key===(telegram?'777':WEB_ME.id))).toBe(true);
   return seen;
 }
 

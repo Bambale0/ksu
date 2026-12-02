@@ -57,10 +57,15 @@ async def decide_browser_approval(callback: CallbackQuery, redis: Redis) -> None
         await callback.message.edit_text("Вход отклонён.")
         return
     payment = result[1] == "payments"
-    url = settings.public_base_url.rstrip("/") + ("/login?section=payments" if payment else "/login")
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="Открыть пополнение в браузере" if payment else "Открыть веб-версию", url=url)
-    ]])
+    base_url = settings.public_base_url.rstrip("/")
+    studio_button = InlineKeyboardButton(
+        text="Открыть веб-версию", url=f"{base_url}/mini-app/"
+    )
+    topup_button = InlineKeyboardButton(
+        text="Пополнить ROX", url=f"{base_url}/mini-app/payments/"
+    )
+    buttons = [topup_button, studio_button] if payment else [studio_button, topup_button]
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[button] for button in buttons])
     await callback.message.edit_text(
         "Вход подтверждён. Вернитесь в исходную вкладку браузера — "
         + ("откроется пополнение ROX." if payment else "откроется ROXY.")
