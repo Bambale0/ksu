@@ -15,3 +15,9 @@ Google identities use the stable subject, not email; linking requires an
 active web session and never merges existing wallets. No new database migration
 is required beyond existing web identity schema. Verify a new login and an
 explicit link to an existing Telegram account before enabling public traffic.
+
+Google and Yandex preserve supported referral and launch parameters through
+the verified OAuth callback. Cancelled consent returns to the login page with
+the same tab's destination, so the visitor can retry or use another sign-in
+method. The browser destination is navigation context. Telegram registration
+and partner promo activation continue to apply their existing eligibility rules.

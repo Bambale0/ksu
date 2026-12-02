@@ -181,6 +181,25 @@ def _target_path(raw: str | None) -> str:
     return path + "/" + ("?" + urlencode(query) if query else "")
 
 
+def _oauth_retry(provider: str, link_mode: bool, target: str | None) -> RedirectResponse:
+    params = {"error": provider, "resume": "1"}
+    if link_mode:
+        params["mode"] = "link"
+    # Same-tab storage restores the full route. Only public invitation fields
+    # are allowed in the fallback login URL for tabs without that storage.
+    query = dict(parse_qsl(urlsplit(_target_path(target)).query))
+    for key in ("startapp", "start_payload", "ref"):
+        if key in query:
+            params[key] = query[key]
+    response = RedirectResponse("/login?" + urlencode(params), status_code=303)
+    response.delete_cookie(
+        f"roxy_{provider}_state", path=f"/api/v1/web-auth/{provider}",
+        secure=settings.is_production, httponly=True, samesite="lax",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def _mail_send_sync(email: str, otp: str) -> None:
     message = EmailMessage()
     message["From"] = settings.web_auth_smtp_sender
@@ -398,10 +417,10 @@ async def yandex_callback(
         raise HTTPException(503, "Вход временно недоступен") from exc
     if not raw:
         raise HTTPException(401, "OAuth state expired or already used")
-    if error or not code or not _yandex_ready():
-        return RedirectResponse("/login?error=yandex", status_code=303)
     try:
         ctx = json.loads(raw)
+        if error or not code or not _yandex_ready():
+            return _oauth_retry("yandex", bool(ctx.get("link_user_id")), ctx.get("next"))
         if ctx.get("link_user_id"):
             active = await current_web_user_id(request)
             if not active or str(active) != ctx["link_user_id"]:
@@ -502,10 +521,10 @@ async def google_callback(
         raise HTTPException(503, "Вход временно недоступен") from exc
     if not raw:
         raise HTTPException(401, "OAuth state expired or already used")
-    if error or not code or not _google_ready():
-        return RedirectResponse("/login?error=google", status_code=303)
     try:
         ctx = json.loads(raw)
+        if error or not code or not _google_ready():
+            return _oauth_retry("google", bool(ctx.get("link_user_id")), ctx.get("next"))
         if ctx.get("link_user_id"):
             active = await current_web_user_id(request)
             if not active or str(active) != ctx["link_user_id"]:

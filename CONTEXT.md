@@ -1,3 +1,7 @@
+## Active Feature Execution — canonical web referral entry (2026-12-02)
+
+- Baseline main `ecd1dbde524e66954af3052c3db6f8984be591b0`; Google PR #688 `ea84f9e8e497bf9cd420b53ba7858b1e2772a544`. Follow-up and verification ledger: [canonical web referral entry](docs/agents/EXECUTION/web-referral-entry-20261202.md).
+
 ## Active Feature — Google web login (2026-12-02)
 
 - Execution: [Google OIDC login](docs/agents/EXECUTION/google-web-login-20261202.md). PR #688; baseline ecd1dbde524e66954af3052c3db6f8984be591b0. Production activation and real Google login still unverified. No schema migration.

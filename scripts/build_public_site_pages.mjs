@@ -279,7 +279,7 @@ const toolsData=[
     ]
   }
 ];
-const loginVersion="6eb27e3cf267";
+const loginVersion="ce79f64739ed";
 function buildPages(home,pageData,toolsData,loginVersion){
  const result={};
  const shell=home.match(/^(.*?)<main id="content">/s)?.[1],suffix=home.match(/<\/main>([\s\S]*)$/)?.[1];
@@ -365,9 +365,15 @@ function buildPages(home,pageData,toolsData,loginVersion){
     <h2>Вход в ROXY</h2>
     <p>Войди тем способом, который привязан к твоему аккаунту. Дополнительный способ можно привязать после входа.</p>
     <p class="login-target" id="login-target" hidden>После входа откроется выбранный тренд.</p>
+    <div id="login-invitation" hidden>
+      <p>Приглашение учитывается при первой регистрации через эту кнопку.</p>
+      <a class="button button-primary" id="login-invitation-link">Принять приглашение в Telegram ↗</a>
+    </div>
+    <p class="login-status" id="login-oauth-error" role="status" hidden></p>
     <div class="login-widget" id="login-widget" aria-live="polite"></div>
     <div id="login-extra" hidden>
       <a class="button button-outline" id="login-yandex" hidden>Войти с Яндекс ID ↗</a>
+      <a class="button button-outline" id="login-google" hidden>Войти через Google ↗</a>
       <form id="login-email-form" hidden><label for="login-email">Электронная почта</label><input id="login-email" type="email" autocomplete="email" required maxlength="254"><button class="button button-outline" type="submit">Получить код</button></form>
       <form id="login-code-form" hidden><label for="login-code">Код из письма</label><input id="login-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button class="button button-primary" type="submit">Подтвердить код</button></form>
     </div>

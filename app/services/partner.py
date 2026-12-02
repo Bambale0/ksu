@@ -352,6 +352,13 @@ class PartnerService:
         return bot_start_link(payload)
 
     @staticmethod
+    def referral_web_link(telegram_id: int | None) -> str | None:
+        """Canonical browser landing for the existing Telegram referral."""
+        if telegram_id is None or telegram_id <= 0 or not settings.public_base_url.startswith("https://"):
+            return None
+        return settings.webhook_url(f"/login?startapp={referral_payload(telegram_id)}")
+
+    @staticmethod
     def referral_mini_app_link(telegram_id: int | None) -> str | None:
         """Secondary Mini App URL kept for diagnostics and BotFather setups that support it."""
 
