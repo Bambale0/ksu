@@ -155,7 +155,7 @@ test('cookie session takes precedence over old browser credential and permits pr
   let linked=false;
   await page.route('**/api/v1/web-auth/email/verify',route=>{
     const payload=route.request().postDataJSON();
-    expect(payload).toEqual({email:'qa@example.test',code:'123456',link:true});
+    expect(payload).toEqual({email:'qa@example.test',code:'123456',link:true,next:'/mini-app/'});
     linked=true;
     return route.fulfill({json:{ok:true}});
   });
