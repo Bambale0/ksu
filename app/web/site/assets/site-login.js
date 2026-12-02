@@ -288,7 +288,7 @@
     const button = codeForm.querySelector("button");
     button.disabled = true;
     try {
-      await send("/api/v1/web-auth/email/verify",{email:pendingEmail,code:codeInput.value.trim(),link:linkMode});
+      await send("/api/v1/web-auth/email/verify",{email:pendingEmail,code:codeInput.value.trim(),link:linkMode,next:destination});
       finishWebLogin();
     } catch { message("Не удалось подтвердить код или привязать аккаунт. Запроси новый код.",true); }
     finally { busy = false; button.disabled = false; }

@@ -41,7 +41,7 @@ Authenticated product endpoints:
 - `POST /api/v1/trends/{trend_id}/run`
 - `POST /api/v1/trends/{trend_id}/share`
 
-The sharing endpoint checks that the trend is public. Accounts with a Telegram ID receive the existing attributed Telegram link. Accounts without a Telegram ID receive a direct trend link on the configured HTTPS web origin. The recipient can open the same trend after signing in. The web share dialog offers copying and optional sharing in Telegram.
+The sharing endpoint checks that the trend is public. Accounts with a Telegram ID receive the existing attributed Telegram link. Browser sessions, and accounts without a Telegram ID, can receive a direct trend link on the configured HTTPS web origin with the sharer's web referral code. The recipient can open the same trend after signing in. The web share dialog offers copying and optional sharing in Telegram.
 
 The run request accepts only customer-owned inputs that the public trend contract explicitly exposes:
 

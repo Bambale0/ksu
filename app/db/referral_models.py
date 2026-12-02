@@ -24,7 +24,7 @@ class ReferralEvent(Base):
     visitor_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    visitor_telegram_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    visitor_telegram_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     inviter_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

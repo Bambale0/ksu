@@ -142,7 +142,7 @@ async def stats(user: CurrentUserDep, session: SessionDep) -> dict[str, object]:
         "referral_link": referral_link,
         "referral_bot_link": referral_link,
         "referral_mini_app_link": referral_mini_app_link,
-        "referral_web_link": PartnerService.referral_web_link(user.telegram_id),
+        "referral_web_link": PartnerService.referral_web_link(user.telegram_id, public_id=user.id),
         "profile_link": profile_link,
         "author_profile_link": profile_link,
         "partner_chat_url": _partner_chat_url(),

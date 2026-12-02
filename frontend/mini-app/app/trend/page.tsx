@@ -9,7 +9,9 @@ import { TrendPreviewMedia } from "@/components/trend-preview-media";
 import { TrendReferenceUploads } from "@/components/trend-reference-uploads";
 import { namedReferencesReady, referenceInputs } from "@/lib/trend-references";
 import { api } from "@/lib/api";
-import { copyToClipboard, haptic, notify, openTelegramShare } from "@/lib/telegram";
+import { getBrowserInitData } from "@/lib/browser-auth-session";
+import { copyToClipboard, getInitDataFallback, haptic, isWebSessionAuthenticated, notify, openTelegramShare } from "@/lib/telegram";
+
 import { trendUsageLabel } from "@/lib/trend-usage";
 import type {
   TrendItem,
@@ -22,6 +24,11 @@ import type {
   TrendWorkflowStep,
 } from "@/lib/types";
 import styles from "./trend.module.css";
+
+function preferWebShareLink(): boolean {
+  const browserCredential = getBrowserInitData();
+  return isWebSessionAuthenticated() || Boolean(browserCredential && getInitDataFallback() === browserCredential);
+}
 
 const TREND_USER_NUMBER_RE = /^-?\d+(?:[.,]\d+)?$/;
 
@@ -1058,7 +1065,7 @@ export default function TrendPage() {
     setError("");
     haptic("light");
     try {
-      const result = await api.shareTrend(id);
+      const result = await api.shareTrend(id, preferWebShareLink());
       if (result.channel === "web") {
         if (window.__ROXY_OPEN_WEB_SHARE__?.(result.share_url)) return;
         const copied = await copyToClipboard(result.copy_link || result.link);
@@ -1079,7 +1086,7 @@ export default function TrendPage() {
     setCopying(true);
     setError("");
     try {
-      const result = await api.shareTrend(trend.id);
+      const result = await api.shareTrend(trend.id, preferWebShareLink());
       const copied = await copyToClipboard(result.copy_link || result.link);
       if (!copied) throw new Error("Не удалось скопировать ссылку тренда");
       notify("success");

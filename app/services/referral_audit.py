@@ -8,7 +8,7 @@ logger = logging.getLogger("ksu.referrals")
 
 def log_referral_admission(
     *,
-    visitor_telegram_id: int,
+    visitor_telegram_id: int | None,
     inviter_telegram_id: int | None,
     attached: bool,
     reason: str,

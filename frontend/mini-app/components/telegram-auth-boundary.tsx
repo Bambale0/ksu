@@ -75,7 +75,10 @@ function CanonicalLoginRedirect() {
       // A shared trend's public ID can survive sign-in without tab storage.
       const id = current.searchParams.get("id") || "";
       if (current.pathname === "/mini-app/trend/" && /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)) {
-        login = "/login?" + new URLSearchParams({ trend: id });
+        const params = new URLSearchParams({ trend: id });
+        const ref = current.searchParams.get("ref") || "";
+        if (/^refw_[0-9a-f]{32}$/.test(ref)) params.set("ref", ref);
+        login = "/login?" + params;
       }
     }
     window.location.replace(login);

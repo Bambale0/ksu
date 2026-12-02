@@ -290,7 +290,7 @@ export const api = {
     headers: { "Idempotency-Key": commandKey },
     body: JSON.stringify(body),
   }),
-  shareTrend: (id: string) => request<TrendShare>(`/api/v1/trends/${encodeURIComponent(id)}/share`, { method: "POST" }),
+  shareTrend: (id: string, web = false) => request<TrendShare>(`/api/v1/trends/${encodeURIComponent(id)}/share${web ? "?web=true" : ""}`, { method: "POST" }),
   runTrend: (id: string, referenceUrls: string[] = [], userValues: Record<string, string> = {}, options: { resolution?: string; aspectRatio?: string; videoReferenceUrls?: string[]; referenceInputs?: import("./types").TrendReferenceInput[] } = {}) => trackGenerationStart(request<{ id: string; task_id?: string; status: string; cost_rox?: string; result_url?: string | null }>(`/api/v1/trends/${encodeURIComponent(id)}/run`, {
     method: "POST",
     body: JSON.stringify({

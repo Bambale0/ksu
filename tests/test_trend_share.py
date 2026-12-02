@@ -66,9 +66,10 @@ async def test_share_trend_works_for_web_only_account_without_telegram(
     monkeypatch.setattr(settings, "public_base_url", "https://roxyaistudio.online/")
     monkeypatch.setattr(settings, "bot_username", "")
 
-    result = await share_trend(trend_id, SimpleNamespace(telegram_id=None), session)
+    author_id = uuid.uuid4()
+    result = await share_trend(trend_id, SimpleNamespace(telegram_id=None, id=author_id), session)
 
-    expected_link = f"https://roxyaistudio.online/mini-app/trend/?id={trend_id}"
+    expected_link = f"https://roxyaistudio.online/mini-app/trend/?id={trend_id}&ref=refw_{author_id.hex}"
     assert result["id"] == str(trend_id)
     assert result["link"] == result["copy_link"] == expected_link
     assert result["channel"] == "web"
