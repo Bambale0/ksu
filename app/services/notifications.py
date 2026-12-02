@@ -27,6 +27,7 @@ class NotificationService:
         title: str,
         body: str,
         purpose: str = "transactional",
+        deliver_telegram: bool = True,
     ) -> Notification:
         notification = Notification(
             user_id=user_id,
@@ -37,11 +38,12 @@ class NotificationService:
         )
         session.add(notification)
         await session.flush()
-        await NotificationService.enqueue_existing(
-            session,
-            notification_id=notification.id,
-            purpose=purpose,
-        )
+        if deliver_telegram:
+            await NotificationService.enqueue_existing(
+                session,
+                notification_id=notification.id,
+                purpose=purpose,
+            )
         return notification
 
     @staticmethod

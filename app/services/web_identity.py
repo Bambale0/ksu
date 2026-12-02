@@ -11,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import User
 from app.db.web_auth_models import WebIdentity
+from app.services.referral_antifraud import ReferralAntifraudService
 from app.services.users import UserService
+from app.services.web_referrals import parse_web_referral
 
 
 async def verified_web_identity(
@@ -22,6 +24,7 @@ async def verified_web_identity(
     display_name: str,
     display_email: str | None,
     link_user_id: uuid.UUID | None = None,
+    referral_code: str | None = None,
 ) -> User:
     """Never merge two accounts based on matching email or display name.
 
@@ -61,6 +64,17 @@ async def verified_web_identity(
         session.add(user)
         await session.flush()
         await UserService.initialize_registration_wallet(session, user)
+        # Only the new verified identity path can attach a referral. A losing
+        # concurrent WebIdentity insert rolls back this relation and its audit.
+        inviter = parse_web_referral(referral_code)
+        if inviter is not None:
+            await ReferralAntifraudService.attach_new_user(
+                session,
+                visitor=user,
+                inviter_public_id=inviter.public_id,
+                inviter_telegram_id=inviter.telegram_id,
+                web_registration=True,
+            )
 
     session.add(WebIdentity(
         user_id=user.id,
@@ -92,6 +106,7 @@ async def verified_telegram_identity(
     *,
     verified_user: dict[str, object],
     link_user_id: uuid.UUID | None = None,
+    referral_code: str | None = None,
 ) -> User:
     telegram_id = int(verified_user["id"])
     existing = await UserService.get_by_telegram_id(session, telegram_id)
@@ -123,7 +138,7 @@ async def verified_telegram_identity(
         username=str(verified_user.get("username") or "") or None,
         language_code="ru",
     )
-    user = await UserService.get_or_create(session, tg_user)
+    user = await UserService.get_or_create(session, tg_user, web_referral_code=referral_code)
     await session.commit()
     if not user.is_active:
         raise HTTPException(403, "Account unavailable")

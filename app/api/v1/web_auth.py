@@ -34,6 +34,7 @@ from app.db.web_auth_models import WebIdentity
 from app.services.email_auth_policy import configured_email_auth
 from app.services.google_identity import GoogleIdentityError, exchange_google_identity
 from app.services.web_identity import verified_telegram_identity, verified_web_identity
+from app.services.web_referrals import registration_referral
 from app.services.web_sessions import (
     assert_first_party, current_web_user_id, issue_web_session,
     redis_from_request, revoke_web_session,
@@ -150,7 +151,8 @@ def _target_path(raw: str | None) -> str:
         return "/mini-app/"
     try:
         parsed = urlsplit(raw)
-        params = dict(parse_qsl(parsed.query, max_num_fields=40))
+        pairs = parse_qsl(parsed.query, max_num_fields=40)
+        params = dict(pairs)
     except ValueError:
         return "/mini-app/"
     path = parsed.path.rstrip("/")
@@ -162,6 +164,12 @@ def _target_path(raw: str | None) -> str:
         except (ValueError, TypeError, AttributeError):
             return "/mini-app/"
     query = {}
+    # Duplicate referral selectors cannot silently overwrite the first value.
+    invite_fields = {"ref", "startapp", "start_payload"}
+    for key in invite_fields:
+        if len({value for name, value in pairs if name == key}) > 1:
+            params = {name: value for name, value in params.items() if name not in invite_fields}
+            break
     for key, value in params.items():
         if key not in _RESUME_PARAMS or not value or len(value) > 512:
             continue
@@ -187,7 +195,10 @@ def _oauth_retry(provider: str, link_mode: bool, target: str | None) -> Redirect
         params["mode"] = "link"
     # Same-tab storage restores the full route. Only public invitation fields
     # are allowed in the fallback login URL for tabs without that storage.
-    query = dict(parse_qsl(urlsplit(_target_path(target)).query))
+    parsed = urlsplit(_target_path(target))
+    query = dict(parse_qsl(parsed.query))
+    if parsed.path == "/mini-app/trend/" and query.get("id"):
+        params["trend"] = query["id"]
     for key in ("startapp", "start_payload", "ref"):
         if key in query:
             params[key] = query[key]
@@ -233,11 +244,13 @@ class EmailVerify(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     code: str = Field(pattern=r"^[0-9]{6}$")
     link: bool = False
+    next: str = Field(default="/mini-app/", max_length=1000)
 
 
 class TelegramVerify(BaseModel):
     telegram_auth: TelegramLoginPayload
     link: bool = False
+    next: str = Field(default="/mini-app/", max_length=1000)
 
 
 @router.get("/config")
@@ -336,6 +349,7 @@ async def verify_email(
     user = await verified_web_identity(
         session, provider="email", subject=email, display_email=email,
         display_name=email.split("@", 1)[0], link_user_id=link_user,
+        referral_code=registration_referral(_target_path(payload.next)),
     )
     await issue_web_session(request, response, user.id)
     return {"ok": True, "user_id": str(user.id), "telegram_connected": user.telegram_id is not None}
@@ -358,7 +372,10 @@ async def telegram_web_login(
     link_user = await current_web_user_id(request) if payload.link else None
     if payload.link and link_user is None:
         raise HTTPException(401, "Сначала войдите в аккаунт для привязки")
-    user = await verified_telegram_identity(session, verified_user=identity, link_user_id=link_user)
+    user = await verified_telegram_identity(
+        session, verified_user=identity, link_user_id=link_user,
+        referral_code=registration_referral(_target_path(payload.next)),
+    )
     await issue_web_session(request, response, user.id)
     return {"ok": True, "user_id": str(user.id), "telegram_connected": True}
 
@@ -451,6 +468,7 @@ async def yandex_callback(
         display_name=str(identity.get("display_name") or identity.get("real_name") or "ROXY"),
         display_email=str(identity.get("default_email") or "") or None,
         link_user_id=UUID(ctx["link_user_id"]) if ctx.get("link_user_id") else None,
+        referral_code=registration_referral(_target_path(ctx.get("next"))),
     )
     response = RedirectResponse(
         "/login?linked=1" if ctx.get("link_user_id") else _target_path(ctx.get("next")),
@@ -545,6 +563,7 @@ async def google_callback(
             session, provider="google", subject=identity.subject,
             display_name=identity.display_name, display_email=identity.display_email,
             link_user_id=link_owner,
+            referral_code=registration_referral(_target_path(ctx.get("next"))),
         )
     except HTTPException as exc:
         if link_owner:

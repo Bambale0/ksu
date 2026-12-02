@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 
 const TREND_ID = '12345678-1234-4234-8234-123456789abc';
 const SHARE_LINK = `https://t.me/RoxyExampleBot?start=trend_${TREND_ID}_ref_777`;
-const WEB_LINK = `https://roxyaistudio.online/mini-app/trend/?id=${TREND_ID}`;
+const WEB_REF = 'refw_abc12378abcd4234abcd123456789abc';
+const WEB_LINK = `https://roxyaistudio.online/mini-app/trend/?id=${TREND_ID}&ref=${WEB_REF}`;
 const SHARE_URL = `https://t.me/share/url?url=${encodeURIComponent(SHARE_LINK)}&text=${encodeURIComponent('Попробуй тренд «Плёночный портрет» в ROXY ✨')}`;
 
 async function installTelegram(page) {
@@ -154,7 +155,7 @@ test('a guest opening a web trend link keeps its Google destination without tab 
 
   const original = new URL(WEB_LINK);
   await page.goto(original.pathname + original.search, { waitUntil: 'domcontentloaded' });
-  await expect(page).toHaveURL(url => url.pathname === '/login' && url.searchParams.get('trend') === TREND_ID);
+  await expect(page).toHaveURL(url => url.pathname === '/login' && url.searchParams.get('trend') === TREND_ID && url.searchParams.get('ref') === WEB_REF);
   const google = page.getByRole('link', { name: /Войти через Google/ });
   await expect(google).toBeVisible();
   expect(new URL(await google.getAttribute('href'), page.url()).searchParams.get('next'))

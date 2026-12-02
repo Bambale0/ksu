@@ -1,3 +1,10 @@
+## Active Fix — Telegram-independent web referrals (2026-12-02)
+
+- Baseline `f74acd796d45e7061316b37a15c7fc75f4011b2e` scopes browser links to navigation, and ordinary web referral URLs still depend on the inviter's Telegram ID. Reuse the canonical (already public social) account UUID in a separate `refw_` namespace for web partner and public trend links.
+- Attribution runs only after verified Google/Yandex or configured email registration, never on a click, link-mode, or existing-account login. Existing receipt-triggered rewards/amounts, welcome entitlements and Telegram links are unchanged. Public web calls keep referral admission limits without enabling inviter autoban through public traffic.
+- Migration `0050_web_referral_audit` loosens the existing audit Telegram ID nullability without rewriting/deleting customer records. App rollback may leave the safe schema superset in place; automatic downgrade with web audit history is deliberately forbidden.
+- Checks: verified first-time OAuth, legacy links, duplicate and concurrent attempts, malformed/cross-origin parameters, no Telegram inviter or visitor, public trend destination under disabled storage, and fake payment event/idempotency. No actual payments or customer sign-ins used.
+
 ## Active Fix — browser trend sharing (2026-12-02)
 
 - Baseline main and public release `e4e0f976998c41bf95cd7359dc1d8377a195c74b`. A trend user signed in through Google sees an English HTTP 409 when sharing or copying. Both controls use the same authenticated share endpoint, which currently requires a Telegram ID after public trend validation.

@@ -64,8 +64,18 @@ const server = createServer((req, res) => {
   const pathname = (req.url || '').split('?')[0];
   const cancelledProvider = /^\/api\/v1\/web-auth\/(google|yandex)\/start$/.exec(pathname)?.[1];
   if (cancelledProvider && req.method === 'GET' && cookies.has('roxy_e2e_oauth_cancel=1')) {
+    const next = new URL(req.url, 'http://127.0.0.1').searchParams.get('next') || '';
+    const target = new URL(next, 'http://127.0.0.1');
+    const params = new URLSearchParams({error:cancelledProvider,resume:'1'});
+    if (target.pathname === '/mini-app/trend/' && target.searchParams.has('id')) {
+      params.set('trend', target.searchParams.get('id'));
+    }
+    for (const name of ['startapp','ref']) {
+      const code = target.searchParams.get(name);
+      if (code && /^(?:ref_[0-9]+|refw_[0-9a-f]{32})$/.test(code)) params.set(name, code);
+    }
     res.writeHead(303, {
-      location: '/login?error=' + cancelledProvider + '&resume=1&startapp=ref_777',
+      location: '/login?' + params,
       'cache-control': 'no-store',
     });
     res.end();

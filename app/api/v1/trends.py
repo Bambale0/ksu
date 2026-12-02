@@ -29,6 +29,7 @@ from app.services.trend_workflows import TrendWorkflowConflict, TrendWorkflowSer
 from app.services.model_ui_contract import build_public_model_ui_schema
 from app.services.trends import TrendRecipeError, TrendService
 from app.services.wallet import InsufficientBalanceError
+from app.services.web_referrals import web_referral_code
 from app.services.web_sessions import configured_first_party_origins
 
 logger = logging.getLogger(__name__)
@@ -574,6 +575,7 @@ async def share_trend(
     trend_id: uuid.UUID,
     user: CurrentUserDep,
     session: SessionDep,
+    web: bool = False,
 ) -> dict[str, str]:
     """Return a public trend share link for the current identity."""
 
@@ -583,12 +585,13 @@ async def share_trend(
         raise _domain_error(exc) from exc
 
     title = str(item.get("title") if isinstance(item, dict) else getattr(item, "title", "Тренд"))
-    if user.telegram_id is None:
+    if web or user.telegram_id is None:
         origin = settings.public_base_url.rstrip("/")
         if not origin.startswith("https://") or origin not in configured_first_party_origins():
             logger.warning("trend_web_share_unavailable trend_id=%s reason=public_origin", trend_id)
             raise HTTPException(status_code=503, detail="Публичная ссылка на тренд не настроена")
-        link = settings.webhook_url(f"/mini-app/trend/?id={trend_id}")
+        query = urlencode({"id": str(trend_id), "ref": web_referral_code(user.id)})
+        link = settings.webhook_url(f"/mini-app/trend/?{query}")
         channel = "web"
     else:
         link = bot_start_link(trend_payload(trend_id, user.telegram_id))

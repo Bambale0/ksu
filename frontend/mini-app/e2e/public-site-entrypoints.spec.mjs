@@ -155,7 +155,7 @@ test('cookie session takes precedence over old browser credential and permits pr
   let linked=false;
   await page.route('**/api/v1/web-auth/email/verify',route=>{
     const payload=route.request().postDataJSON();
-    expect(payload).toEqual({email:'qa@example.test',code:'123456',link:true});
+    expect(payload).toEqual({email:'qa@example.test',code:'123456',link:true,next:'/mini-app/'});
     linked=true;
     return route.fulfill({json:{ok:true}});
   });
@@ -271,13 +271,15 @@ test('a content deep link does not become an ordinary referral', async ({page}) 
   await expect(page.getByRole('link', {name:'Принять приглашение в Telegram'})).toBeHidden();
 });
 
-for (const provider of ['google', 'yandex']) {
-  test(`cancelled ${provider} sign-in keeps the referral and lets email resume it`, async ({page}) => {
+for (const provider of ['google', 'yandex']) for (const [field, code] of [
+  ['startapp', 'ref_777'], ['ref', 'refw_abc12378abcd4234abcd123456789abc'],
+]) {
+  test(`cancelled ${provider} sign-in preserves ${field} referral and email resumes it`, async ({page}) => {
     await page.route('**/api/v1/web-auth/me', route => route.fulfill({json:{authenticated:false}}));
     await page.route('**/api/v1/web-auth/config', route => route.fulfill({
       json:{providers:{telegram:false,email:true,yandex:true,google:true}}
     }));
-    const destination = '/mini-app/trend/?id=' + trend + '&startapp=ref_777';
+    const destination = '/mini-app/trend/?id=' + trend + '&' + field + '=' + code;
     const oauth = page.locator('#login-' + provider);
     await page.context().addCookies([{
       name:'roxy_e2e_oauth_cancel',value:'1',domain:'127.0.0.1',path:'/',
@@ -285,11 +287,11 @@ for (const provider of ['google', 'yandex']) {
     const startPath = '/api/v1/web-auth/' + provider + '/start';
     await page.route('**/api/v1/web-auth/email/request', route => route.fulfill({json:{ok:true}}));
     await page.route('**/api/v1/web-auth/email/verify', route => {
-      expect(route.request().postDataJSON()).toEqual({email:'guest@example.com',code:'123456',link:false});
+      expect(route.request().postDataJSON()).toEqual({email:'guest@example.com',code:'123456',link:false,next:destination});
       return route.fulfill({json:{ok:true}});
     });
     await page.route('**' + destination, route => route.fulfill({contentType:'text/html; charset=utf-8',body:'<h1>Trend destination</h1>'}));
-    await page.goto('/login?trend=' + trend + '&startapp=ref_777', {waitUntil:'domcontentloaded'});
+    await page.goto('/login?trend=' + trend + '&' + field + '=' + code, {waitUntil:'domcontentloaded'});
     const [request] = await Promise.all([
       page.waitForRequest(request => new URL(request.url()).pathname === startPath),
       oauth.click(),

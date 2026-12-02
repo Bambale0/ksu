@@ -9,6 +9,7 @@ from app.api.deps import RedisDep, SessionDep
 from app.services import browser_approval as approval
 from app.services.browser_approval_policy import configured_browser_approval
 from app.services.web_identity import verified_telegram_identity
+from app.services.web_referrals import registration_referral
 from app.services.web_sessions import assert_first_party, issue_web_session
 from app.core.config import settings
 from app.core.telegram_browser_auth import (
@@ -83,6 +84,10 @@ class ApprovalStart(BaseModel):
     purpose: str = Field(default="studio", pattern="^(studio|payments)$")
 
 
+class WebApprovalClaim(BaseModel):
+    next: str = Field(default="/mini-app/", max_length=1000)
+
+
 def _approval_origin(request: Request) -> None:
     assert_first_party(request)
 
@@ -155,6 +160,7 @@ async def approval_claim(request: Request, response: Response, redis: RedisDep):
 @router.post("/approval/claim-web")
 async def approval_claim_web(
     request: Request, response: Response, redis: RedisDep, session: SessionDep,
+    payload: WebApprovalClaim | None = None,
 ):
     """Exchange an owner-approved, proof-bound request for a first-party session."""
     _approval_origin(request)
@@ -167,7 +173,11 @@ async def approval_claim_web(
     if result[0] != "consumed" or len(result) != 3:
         raise HTTPException(409, "Login request unavailable")
     identity = json.loads(result[1])
-    user = await verified_telegram_identity(session, verified_user=identity)
+    referral_code = registration_referral(payload.next) if payload else None
+    if referral_code:
+        user = await verified_telegram_identity(session, verified_user=identity, referral_code=referral_code)
+    else:
+        user = await verified_telegram_identity(session, verified_user=identity)
     await issue_web_session(request, response, user.id)
     approval.audit(pair[0], "credential_issued", "success", int(identity["id"]))
     response.delete_cookie(approval.COOKIE, path=approval.ROOT, secure=True,

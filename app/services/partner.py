@@ -22,6 +22,7 @@ from app.services.feed_links import (
     profile_payload,
     referral_payload,
 )
+from app.services.web_referrals import web_referral_code
 
 
 class PartnerWithdrawalError(ValueError):
@@ -352,9 +353,13 @@ class PartnerService:
         return bot_start_link(payload)
 
     @staticmethod
-    def referral_web_link(telegram_id: int | None) -> str | None:
-        """Canonical browser landing for the existing Telegram referral."""
-        if telegram_id is None or telegram_id <= 0 or not settings.public_base_url.startswith("https://"):
+    def referral_web_link(telegram_id: int | None, *, public_id: uuid.UUID | None = None) -> str | None:
+        """Create a first-party referral for any eligible canonical account."""
+        if not settings.public_base_url.startswith("https://"):
+            return None
+        if public_id is not None:
+            return settings.webhook_url(f"/login?ref={web_referral_code(public_id)}")
+        if telegram_id is None or telegram_id <= 0:
             return None
         return settings.webhook_url(f"/login?startapp={referral_payload(telegram_id)}")
 

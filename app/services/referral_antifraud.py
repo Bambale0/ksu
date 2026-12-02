@@ -114,6 +114,7 @@ class ReferralAntifraudService:
         visitor: User,
         inviter: User,
         exclude_referred_user_id: uuid.UUID | None = None,
+        allow_burst_autoban: bool = True,
     ) -> tuple[ReferralAdmissionResult | None, int, int]:
         now = datetime.now(timezone.utc)
         hourly_limit = max(0, int(settings.referral_antifraud_max_per_hour))
@@ -168,7 +169,7 @@ class ReferralAntifraudService:
             )
             if burst_count >= max(0, burst_max - 1):
                 reason = "burst_limit"
-                if settings.referral_antifraud_burst_autoban:
+                if allow_burst_autoban and settings.referral_antifraud_burst_autoban:
                     inviter.is_active = False
                     reason = "burst_autoban"
                 await cls._record(
@@ -303,14 +304,15 @@ class ReferralAntifraudService:
         session: AsyncSession,
         *,
         visitor: User,
-        inviter_telegram_id: int | None,
+        inviter_telegram_id: int | None = None,
+        inviter_public_id: uuid.UUID | None = None,
+        web_registration: bool = False,
     ) -> ReferralAdmissionResult:
-        if not inviter_telegram_id:
+        if not inviter_telegram_id and inviter_public_id is None:
             return ReferralAdmissionResult(False, "no_referral")
 
-        # Referral ownership is immutable. Existing users may attach on their
-        # first Telegram-signed referral launch, but a relation already present
-        # for this user must never be replaced by a later share link.
+        # Callers admit link referrals only during registration. Never replace
+        # a relation that won first attribution.
         existing_relation = await session.get(ReferralRelation, visitor.id)
         if existing_relation is not None:
             return ReferralAdmissionResult(
@@ -319,7 +321,9 @@ class ReferralAntifraudService:
                 existing_relation.inviter_user_id,
             )
 
-        if inviter_telegram_id == visitor.telegram_id:
+        if inviter_public_id == visitor.id or (
+            inviter_telegram_id is not None and inviter_telegram_id == visitor.telegram_id
+        ):
             await cls._record(
                 session,
                 visitor=visitor,
@@ -331,7 +335,10 @@ class ReferralAntifraudService:
 
         inviter = await session.scalar(
             select(User)
-            .where(User.telegram_id == inviter_telegram_id)
+            .where(
+                User.id == inviter_public_id if inviter_public_id is not None
+                else User.telegram_id == inviter_telegram_id
+            )
             .with_for_update()
         )
         if inviter is None:
@@ -368,6 +375,9 @@ class ReferralAntifraudService:
             session,
             visitor=visitor,
             inviter=inviter,
+            # Public web links can be visited by unrelated parties; a blocked
+            # burst must not disable the inviter's account.
+            allow_burst_autoban=not web_registration,
         )
         if blocked is not None:
             return blocked
@@ -405,6 +415,7 @@ class ReferralAntifraudService:
             kind="referral_joined",
             title=notification_copy.title,
             body=notification_copy.body,
+            deliver_telegram=inviter.telegram_id is not None,
         )
 
         await cls._record(
@@ -417,6 +428,7 @@ class ReferralAntifraudService:
             metadata={
                 "hourly_count_before": hourly_count,
                 "daily_count_before": daily_count,
+                **({"channel": "web"} if web_registration else {}),
             },
         )
         return ReferralAdmissionResult(True, "attached", inviter.id)
