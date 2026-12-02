@@ -6,7 +6,6 @@ from app.services.feed_links import (
     bot_start_link,
     post_payload,
     profile_payload,
-    referral_payload,
     remix_payload,
 )
 
@@ -22,7 +21,6 @@ def install_mini_app_link_contract() -> None:
     _INSTALLED = True
 
     from app.services.feed import FeedService
-    from app.services.partner import PartnerService
 
     def post_deep_link(generation_id: uuid.UUID, author_referral_code: str) -> str | None:
         payload = post_payload(generation_id, author_referral_code)
@@ -36,11 +34,6 @@ def install_mini_app_link_contract() -> None:
         payload = remix_payload(generation_id, author_referral_code)
         return bot_start_link(payload)
 
-    def referral_link(telegram_id: int) -> str | None:
-        payload = referral_payload(telegram_id)
-        return bot_start_link(payload)
-
     FeedService.post_deep_link = staticmethod(post_deep_link)  # type: ignore[method-assign]
     FeedService.profile_deep_link = staticmethod(profile_deep_link)  # type: ignore[method-assign]
     FeedService.remix_deep_link = staticmethod(remix_deep_link)  # type: ignore[method-assign]
-    PartnerService.referral_link = staticmethod(referral_link)  # type: ignore[method-assign]

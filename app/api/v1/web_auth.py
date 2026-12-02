@@ -10,6 +10,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import re
 import secrets
 import smtplib
@@ -31,6 +32,7 @@ from app.core.telegram_browser_auth import verify_telegram_login_widget
 from app.db.models import User
 from app.db.web_auth_models import WebIdentity
 from app.services.email_auth_policy import configured_email_auth
+from app.services.google_identity import GoogleIdentityError, exchange_google_identity
 from app.services.web_identity import verified_telegram_identity, verified_web_identity
 from app.services.web_sessions import (
     assert_first_party, current_web_user_id, issue_web_session,
@@ -44,6 +46,9 @@ YANDEX_USER_URL = "https://login.yandex.ru/info"
 EMAIL_RE = re.compile(r"^[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}$", re.I)
 EMAIL_TTL = 600
 YANDEX_TTL = 600
+GOOGLE_TTL = 600
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+logger = logging.getLogger(__name__)
 
 
 def _email_ready() -> bool:
@@ -74,6 +79,28 @@ def _yandex_canonical_host(request: Request) -> bool:
     # The state cookie is host-only. Never start OAuth on a different host
     # or try to transfer an authenticated linking session between origins.
     return request.url.netloc.lower() == urlsplit(settings.web_auth_yandex_redirect_uri).netloc.lower()
+
+
+def _google_ready() -> bool:
+    if not (settings.web_auth_google_client_id and settings.web_auth_google_client_secret
+            and settings.web_auth_google_redirect_uri):
+        return False
+    redirect = urlsplit(settings.web_auth_google_redirect_uri)
+    public = urlsplit(settings.public_base_url)
+    return (
+        redirect.scheme == public.scheme == "https"
+        and not redirect.username and not redirect.password
+        and not redirect.query and not redirect.fragment
+        and bool(public.netloc)
+        and redirect.netloc.lower() == public.netloc.lower()
+        and redirect.path == "/api/v1/web-auth/google/callback"
+    )
+
+
+def _google_canonical_host(request: Request) -> bool:
+    # The state cookie is host-only. Never start OAuth on a different host
+    # or try to transfer an authenticated linking session between origins.
+    return request.url.netloc.lower() == urlsplit(settings.web_auth_google_redirect_uri).netloc.lower()
 
 
 def _normalized_email(raw: str) -> str:
@@ -154,6 +181,25 @@ def _target_path(raw: str | None) -> str:
     return path + "/" + ("?" + urlencode(query) if query else "")
 
 
+def _oauth_retry(provider: str, link_mode: bool, target: str | None) -> RedirectResponse:
+    params = {"error": provider, "resume": "1"}
+    if link_mode:
+        params["mode"] = "link"
+    # Same-tab storage restores the full route. Only public invitation fields
+    # are allowed in the fallback login URL for tabs without that storage.
+    query = dict(parse_qsl(urlsplit(_target_path(target)).query))
+    for key in ("startapp", "start_payload", "ref"):
+        if key in query:
+            params[key] = query[key]
+    response = RedirectResponse("/login?" + urlencode(params), status_code=303)
+    response.delete_cookie(
+        f"roxy_{provider}_state", path=f"/api/v1/web-auth/{provider}",
+        secure=settings.is_production, httponly=True, samesite="lax",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def _mail_send_sync(email: str, otp: str) -> None:
     message = EmailMessage()
     message["From"] = settings.web_auth_smtp_sender
@@ -203,6 +249,7 @@ async def web_auth_config(request: Request, response: Response) -> dict[str, obj
             "telegram": bool(settings.bot_token and settings.bot_username),
             "email": _email_ready(),
             "yandex": _yandex_ready() and _yandex_canonical_host(request),
+            "google": _google_ready() and _google_canonical_host(request),
         },
         "bot_username": settings.bot_username.strip().lstrip("@") if settings.bot_token else "",
     }
@@ -370,10 +417,10 @@ async def yandex_callback(
         raise HTTPException(503, "Вход временно недоступен") from exc
     if not raw:
         raise HTTPException(401, "OAuth state expired or already used")
-    if error or not code or not _yandex_ready():
-        return RedirectResponse("/login?error=yandex", status_code=303)
     try:
         ctx = json.loads(raw)
+        if error or not code or not _yandex_ready():
+            return _oauth_retry("yandex", bool(ctx.get("link_user_id")), ctx.get("next"))
         if ctx.get("link_user_id"):
             active = await current_web_user_id(request)
             if not active or str(active) != ctx["link_user_id"]:
@@ -411,6 +458,112 @@ async def yandex_callback(
     )
     response.delete_cookie(
         "roxy_yandex_state", path="/api/v1/web-auth/yandex",
+        secure=settings.is_production, httponly=True, samesite="lax",
+    )
+    await issue_web_session(request, response, user.id)
+    return response
+
+
+@router.get("/google/start")
+async def google_start(
+    request: Request,
+    link: bool = Query(default=False),
+    next: str = Query(default="/mini-app/", max_length=1000),
+) -> RedirectResponse:
+    if not _google_ready():
+        raise HTTPException(503, "Вход через Google ещё не настроен")
+    if not _google_canonical_host(request):
+        raise HTTPException(403, "Вход через Google доступен на основном домене")
+    owner = await current_web_user_id(request) if link else None
+    if link and owner is None:
+        raise HTTPException(401, "Сначала войдите в аккаунт для привязки")
+    state = secrets.token_urlsafe(32)
+    nonce = secrets.token_urlsafe(32)
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    payload = json.dumps({"verifier": verifier, "nonce": nonce, "link_user_id": str(owner) if owner else "",
+                          "next": _target_path(next)}, separators=(",", ":"))
+    try:
+        stored = await redis_from_request(request).set("roxy:google:state:" + state, payload, nx=True, ex=GOOGLE_TTL)
+        if not stored:
+            raise RuntimeError("OAuth state not stored")
+    except Exception as exc:
+        raise HTTPException(503, "Вход временно недоступен") from exc
+    url = GOOGLE_AUTH_URL + "?" + urlencode({
+        "response_type": "code", "client_id": settings.web_auth_google_client_id,
+        "redirect_uri": settings.web_auth_google_redirect_uri, "scope": "openid email profile",
+        "state": state, "nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256",
+    })
+    response = RedirectResponse(url, status_code=302)
+    response.set_cookie(
+        "roxy_google_state", state, secure=settings.is_production,
+        httponly=True, samesite="lax", max_age=GOOGLE_TTL, path="/api/v1/web-auth/google",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.get("/google/callback")
+async def google_callback(
+    request: Request, session: SessionDep,
+    state: str = Query(default="", max_length=256),
+    code: str = Query(default="", max_length=2000),
+    error: str = Query(default="", max_length=100),
+) -> RedirectResponse:
+    if not _google_canonical_host(request):
+        raise HTTPException(401, "OAuth callback origin verification failed")
+    state_cookie = str(request.cookies.get("roxy_google_state") or "")
+    if not state or not state_cookie or not hmac.compare_digest(state, state_cookie):
+        raise HTTPException(401, "OAuth state verification failed")
+    try:
+        raw = await redis_from_request(request).getdel("roxy:google:state:" + state)
+    except Exception as exc:
+        raise HTTPException(503, "Вход временно недоступен") from exc
+    if not raw:
+        raise HTTPException(401, "OAuth state expired or already used")
+    try:
+        ctx = json.loads(raw)
+        if error or not code or not _google_ready():
+            return _oauth_retry("google", bool(ctx.get("link_user_id")), ctx.get("next"))
+        if ctx.get("link_user_id"):
+            active = await current_web_user_id(request)
+            if not active or str(active) != ctx["link_user_id"]:
+                raise HTTPException(401, "OAuth linking session expired")
+        identity = await exchange_google_identity(
+            code=code, verifier=ctx["verifier"], nonce=ctx["nonce"],
+            client_id=settings.web_auth_google_client_id,
+            client_secret=settings.web_auth_google_client_secret,
+            redirect_uri=settings.web_auth_google_redirect_uri,
+        )
+    except HTTPException:
+        raise
+    except (GoogleIdentityError, ValueError, TypeError, KeyError, AttributeError):
+        raise HTTPException(502, "Не удалось проверить вход через Google") from None
+    link_owner = UUID(ctx["link_user_id"]) if ctx.get("link_user_id") else None
+    try:
+        user = await verified_web_identity(
+            session, provider="google", subject=identity.subject,
+            display_name=identity.display_name, display_email=identity.display_email,
+            link_user_id=link_owner,
+        )
+    except HTTPException as exc:
+        if link_owner:
+            logger.warning(
+                "web_identity_link actor=%s account=%s provider=google outcome=denied status=%s request_id=%s",
+                link_owner, link_owner, exc.status_code, getattr(request.state, "request_id", ""),
+            )
+        raise
+    if link_owner:
+        logger.info(
+            "web_identity_link actor=%s account=%s provider=google outcome=success request_id=%s",
+            link_owner, user.id, getattr(request.state, "request_id", ""),
+        )
+    response = RedirectResponse(
+        "/login?linked=1" if ctx.get("link_user_id") else _target_path(ctx.get("next")),
+        status_code=303,
+    )
+    response.delete_cookie(
+        "roxy_google_state", path="/api/v1/web-auth/google",
         secure=settings.is_production, httponly=True, samesite="lax",
     )
     await issue_web_session(request, response, user.id)

@@ -401,6 +401,7 @@ export type PartnerStats = {
   second_line_percent?: string;
   referral_payload?: string;
   referral_link?: string;
+  referral_web_link?: string | null;
   profile_link?: string;
   author_profile_link?: string;
   partner_chat_url?: string | null;

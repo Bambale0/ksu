@@ -212,4 +212,7 @@ async def test_crossplatform_login_has_provider_controls() -> None:
     assert login.status_code == config.status_code == 200
     assert 'id="login-email-form"' in login.text
     assert 'id="login-yandex"' in login.text
-    assert set(config.json()["providers"]) == {"telegram", "email", "yandex"}
+    assert 'id="login-google"' in login.text
+    providers = config.json()["providers"]
+    assert set(providers) == {"telegram", "email", "yandex", "google"}
+    assert providers["google"] is False  # Unconfigured/noncanonical host: fail closed.

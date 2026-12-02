@@ -9,8 +9,13 @@ const WEB_ME = {
   preferences: { ui_language: 'ru', notifications_enabled: true },
 };
 
-async function openProfile(page, { telegram = false, failLogout = false } = {}) {
-  await page.addInitScript(({ native }) => {
+async function openProfile(page, { telegram = false, failLogout = false, referral = null, legacyBrowser = false } = {}) {
+  await page.addInitScript(({ native, legacy }) => {
+    if (legacy) {
+      sessionStorage.setItem('__roxy_browser_init_data_v1', JSON.stringify({
+        initData: 'query_id=legacy-browser&hash=fixture', expiresAt: Date.now() + 60_000,
+      }));
+    }
     window.Telegram = {
       WebApp: {
         initData: native ? 'query_id=native&hash=fixture' : '',
@@ -20,7 +25,7 @@ async function openProfile(page, { telegram = false, failLogout = false } = {}) 
         HapticFeedback: { impactOccurred() {}, notificationOccurred() {}, selectionChanged() {} },
       },
     };
-  }, { native: telegram });
+  }, { native: telegram, legacy: legacyBrowser });
 
   const seen = [];
   const profileKeys = [];
@@ -33,7 +38,7 @@ async function openProfile(page, { telegram = false, failLogout = false } = {}) 
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body), headers });
 
     if (path === '/api/v1/web-auth/me')
-      return json({ authenticated: sessionActive, user_id: WEB_ME.id });
+      return json({ authenticated: sessionActive && !legacyBrowser, user_id: WEB_ME.id });
     if (path === '/api/v1/web-auth/logout') {
       seen.push({ method: request.method(), path, headers: request.headers() });
       if (failLogout) return json({ detail: 'Session service temporarily unavailable' }, 503);
@@ -41,7 +46,7 @@ async function openProfile(page, { telegram = false, failLogout = false } = {}) 
       return json({ ok: true }, 200, { 'set-cookie': 'roxy_web_session=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax' });
     }
     if (path === '/api/v1/me')
-      return json(telegram ? { ...WEB_ME, telegram_id: 777 } : WEB_ME);
+      return json(telegram || referral ? { ...WEB_ME, telegram_id: 777 } : WEB_ME);
     if (path === '/api/v1/onboarding')
       return json({ enabled: false, completed: true });
     if (path === '/api/v1/generations/models')
@@ -52,10 +57,10 @@ async function openProfile(page, { telegram = false, failLogout = false } = {}) 
       return json({ items: [] });
     if (path.startsWith('/api/v1/profiles/') && path.endsWith('/feed')) {
       profileKeys.push(path.split('/')[4]);
-      return json({items:[]}, profileKeys.at(-1)===(telegram?'777':WEB_ME.id)?200:404);
+      return json({items:[]}, profileKeys.at(-1)===(telegram || referral ? '777' : WEB_ME.id)?200:404);
     }
     if (path === '/api/v1/referrals/stats')
-      return json({ referral_link: null, profile_link: null, promo_codes: [] });
+      return json(referral || { referral_link: null, profile_link: null, promo_codes: [] });
     if (path === '/api/v1/promocodes/active')
       return json({ active: false });
     if (path === '/api/v1/trends')
@@ -65,10 +70,10 @@ async function openProfile(page, { telegram = false, failLogout = false } = {}) 
   await page.route('**/login', (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>ROXY AI STUDIO — вход</title><p>Войти в аккаунт</p>' }));
 
-  await page.goto('/mini-app/?route=profile');
+  await page.goto('/mini-app/?route=profile', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.profile-screen')).toBeVisible();
   await expect.poll(()=>profileKeys.length).toBeGreaterThan(0);
-  expect(profileKeys.every(key=>key===(telegram?'777':WEB_ME.id))).toBe(true);
+  expect(profileKeys.every(key=>key===(telegram || referral ? '777' : WEB_ME.id))).toBe(true);
   return seen;
 }
 
@@ -108,3 +113,25 @@ test('native Telegram Mini App profile never shows browser logout', async ({ pag
   await expect(page.getByRole('button', { name: 'Выйти из аккаунта' })).toHaveCount(0);
   expect(seen).toHaveLength(0);
 });
+
+for (const mode of ['cookie web', 'legacy web', 'native Telegram']) {
+  const telegram = mode === 'native Telegram';
+  test(`partner cabinet copies the ${telegram ? 'bot' : 'canonical web'} referral in ${mode}`, async ({ page }) => {
+    const referral = {
+      referral_link: 'https://t.me/RoxyTestBot?start=ref_777',
+      referral_web_link: 'https://roxyaistudio.online/login?startapp=ref_777',
+    };
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async value => { window.__copiedReferral = value; } },
+      });
+    });
+    await openProfile(page, { telegram, referral, legacyBrowser: mode === 'legacy web' });
+    await page.goto('/mini-app/?route=partners', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Скопировать обычную реферальную ссылку' }).click();
+    expect(await page.evaluate(() => window.__copiedReferral)).toBe(
+      telegram ? referral.referral_link : referral.referral_web_link,
+    );
+  });
+}

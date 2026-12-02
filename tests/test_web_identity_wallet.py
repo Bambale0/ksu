@@ -65,7 +65,7 @@ async def test_identity_collision_does_not_merge_two_wallets():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("provider", ["email", "yandex"])
+@pytest.mark.parametrize("provider", ["email", "yandex", "google"])
 async def test_web_registration_grants_configured_welcome_once(monkeypatch, provider):
     monkeypatch.setattr(
         PartnerPromoProgramService, "get_config",

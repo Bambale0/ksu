@@ -66,3 +66,45 @@ async def test_email_issuance_uses_runtime_limits(monkeypatch):
     assert exc.value.status_code == 429
     assert redis.eval.await_args.args[-1] == 120
     redis.set.assert_not_awaited()
+
+@pytest.mark.asyncio
+async def test_google_available_only_on_callback_host(monkeypatch):
+    s = web_auth.settings
+    monkeypatch.setattr(s, "public_base_url", "https://studio.example")
+    monkeypatch.setattr(s, "web_auth_google_client_id", "fixture")
+    monkeypatch.setattr(s, "web_auth_google_client_secret", "fixture")
+    monkeypatch.setattr(s, "web_auth_google_redirect_uri", "https://studio.example/api/v1/web-auth/google/callback")
+    for host, expected in [("studio.example", True), ("alias.example", False), ("studio.example.evil", False)]:
+        result = await web_auth.web_auth_config(request_for(host), Response())
+        assert result["providers"]["google"] is expected
+    for link in (False, True):
+        with pytest.raises(HTTPException) as exc:
+            await web_auth.google_start(request_for("alias.example"), link=link, next="/mini-app/")
+        assert exc.value.status_code == 403
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", ["google", "yandex"])
+@pytest.mark.parametrize("link", [False, True])
+async def test_cancelled_oauth_returns_to_login_with_resume(monkeypatch, provider, link):
+    callback = getattr(web_auth, f"{provider}_callback")
+    monkeypatch.setattr(web_auth, f"_{provider}_canonical_host", lambda request: True)
+    owner = "ad0cad66-a843-4efb-8da9-e92a926905ab" if link else ""
+    redis = AsyncMock()
+    redis.getdel.return_value = (
+        '{"next":"/mini-app/?startapp=ref_777&token=private","link_user_id":"' + owner + '"}'
+    )
+    monkeypatch.setattr(web_auth, "redis_from_request", lambda request: redis)
+    request = Request({
+        "type": "http",
+        "headers": [(b"cookie", f"roxy_{provider}_state=fixture".encode())],
+    })
+
+    response = await callback(request, AsyncMock(), state="fixture", code="", error="access_denied")
+
+    expected = f"/login?error={provider}&resume=1" + ("&mode=link" if link else "") + "&startapp=ref_777"
+    assert response.status_code == 303
+    assert response.headers["location"] == expected
+    assert f"roxy_{provider}_state=" in response.headers["set-cookie"]
+    redis.getdel.assert_awaited_once_with(f"roxy:{provider}:state:fixture")

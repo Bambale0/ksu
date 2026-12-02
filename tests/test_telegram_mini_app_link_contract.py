@@ -78,3 +78,16 @@ def test_missing_bot_username_uses_explicit_fallback(monkeypatch) -> None:  # ty
     assert mini_app_deep_link("ref_339795159", fallback_url="https://roxy.example/mini-app/") == (
         "https://roxy.example/mini-app/"
     )
+
+def test_browser_referral_uses_configured_https_origin(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "public_base_url", "https://roxyaistudio.online/")
+    assert PartnerService.referral_web_link(339795159) == (
+        "https://roxyaistudio.online/login?startapp=ref_339795159"
+    )
+    monkeypatch.setattr(settings, "bot_username", "roxy_aicreativebot")
+    assert PartnerService.referral_web_link(None) is None
+    assert PartnerService.referral_link(None) is None
+    assert PartnerService.referral_mini_app_link(None) is None
+    assert PartnerService.profile_link(None) is None
+    monkeypatch.setattr(settings, "public_base_url", "http://localhost:8000")
+    assert PartnerService.referral_web_link(339795159) is None

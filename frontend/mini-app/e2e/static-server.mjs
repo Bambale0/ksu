@@ -62,6 +62,15 @@ const server = createServer((req, res) => {
   const cookies = new Set((req.headers.cookie || '').split(/;\s*/));
   const fixture = cookies.has('roxy_e2e_cookie_fixture=1');
   const pathname = (req.url || '').split('?')[0];
+  const cancelledProvider = /^\/api\/v1\/web-auth\/(google|yandex)\/start$/.exec(pathname)?.[1];
+  if (cancelledProvider && req.method === 'GET' && cookies.has('roxy_e2e_oauth_cancel=1')) {
+    res.writeHead(303, {
+      location: '/login?error=' + cancelledProvider + '&resume=1&startapp=ref_777',
+      'cache-control': 'no-store',
+    });
+    res.end();
+    return;
+  }
   const sessionValid = cookies.has('roxy_web_session=fixture-cookie') || cookies.has('roxy_web_session=test-cookie');
   const fixtureJson = (body, status = 200, headers = {}) => {
     res.writeHead(status, {'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers});

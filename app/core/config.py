@@ -84,6 +84,9 @@ class Settings(BaseSettings):
     web_auth_yandex_client_id: str = ""
     web_auth_yandex_client_secret: str = ""
     web_auth_yandex_redirect_uri: str = ""
+    web_auth_google_client_id: str = ""
+    web_auth_google_client_secret: str = ""
+    web_auth_google_redirect_uri: str = ""
 
     nexus_api_key: str = ""
     nexus_api_base_url: str = "https://nexusapi.dev"

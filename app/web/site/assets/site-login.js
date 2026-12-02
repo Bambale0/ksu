@@ -32,6 +32,9 @@
       if (!raw.startsWith("/mini-app/") || raw.startsWith("//")) return "";
       const url = new URL(raw, location.origin);
       if (url.origin !== location.origin || !/^\/mini-app\/(?:[a-z-]+\/)?$/.test(url.pathname)) return "";
+      for (const [name, value] of approved) {
+        if (url.searchParams.get(name) !== value) return "";
+      }
       const safe = new URLSearchParams();
       for (const name of ["route", "id", "token", "generation", "action", "action_context_id", "create_media", "startapp", "start_payload", "ref", "onboarding", "start", "tgWebAppStartParam", "model", "model_id", "media", "tab", "source", "surface", "scenario", "mode", "workflow", "provider"]) {
         const value = url.searchParams.get(name);
@@ -53,7 +56,11 @@
   const proceed = document.getElementById("login-continue");
   const hint = document.getElementById("login-target");
   const extra = document.getElementById("login-extra");
+  const invitation = document.getElementById("login-invitation");
+  const invitationLink = document.getElementById("login-invitation-link");
+  const oauthError = document.getElementById("login-oauth-error");
   const yandex = document.getElementById("login-yandex");
+  const google = document.getElementById("login-google");
   const emailForm = document.getElementById("login-email-form");
   const codeForm = document.getElementById("login-code-form");
   const emailInput = document.getElementById("login-email");
@@ -66,6 +73,10 @@
   let pendingEmail = "";
   let busy = false;
   let loading = false;
+  if (["google", "yandex"].includes(query.get("error"))) {
+    oauthError.textContent = "Вход не завершён. Попробуй снова или выбери другой способ входа.";
+    oauthError.hidden = false;
+  }
   if (validTrend || payment) hint.hidden = false;
   if (payment) { hint.textContent = "После подтверждения откроется пополнение ROX."; proceed.textContent = "Открыть пополнение ↗"; }
 
@@ -115,6 +126,27 @@
     if (result.status === 401 || result.status === 403) sessionStorage.removeItem(key);
     return false;
   }
+  function showInvitation(bot) {
+    if (linkMode || !/^[A-Za-z0-9_]{5,32}$/.test(bot)) return;
+    const params = new URL(destination, location.origin).searchParams;
+    const launch = ["start_payload", "startapp", "start", "tgWebAppStartParam"]
+      .map(name => params.get(name)).find(Boolean);
+    const rawRef = params.get("ref") || "";
+    const payload = launch || (/^[1-9]\d{0,18}$/.test(rawRef) ? "ref_" + rawRef : rawRef);
+    if (!/^ref_[1-9]\d{0,18}$/i.test(payload)) return;
+    invitationLink.href = "https://t.me/" + bot + "?start=" + payload.toLowerCase();
+    invitation.hidden = false;
+  }
+
+  function setOAuthLink(button, provider) {
+    button.href = "/api/v1/web-auth/" + provider + "/start?" +
+      new URLSearchParams({next:destination,...(linkMode?{link:"true"}:{})});
+    button.onclick = () => {
+      try { sessionStorage.setItem(resumeKey, destination); } catch {}
+    };
+    button.hidden = false;
+  }
+
   const approvalRoot = "/api/v1/browser-auth/approval";
   let pollTimer;
   let deadline = 0;
@@ -304,7 +336,9 @@
     proceed.hidden = true;
     widget.replaceChildren();
     extra.hidden = true;
+    invitation.hidden = true;
     yandex.hidden = true;
+    google.hidden = true;
     emailForm.hidden = true;
     codeForm.hidden = true;
     link.hidden = true;
@@ -329,12 +363,12 @@
       if (!response.ok) throw new Error("unavailable login");
       const config = await response.json();
       const providers = useWeb ? config.providers || {} : {telegram:true};
-      if (providers.yandex) {
-        yandex.href = "/api/v1/web-auth/yandex/start?" + new URLSearchParams({next:destination,...(linkMode?{link:"true"}:{})});
-        yandex.hidden = false;
-      }
+      const bot = String(config.bot_username || "").replace(/^@/,"");
+      if (providers.telegram) showInvitation(bot);
+      if (providers.yandex) setOAuthLink(yandex, "yandex");
+      if (providers.google) setOAuthLink(google, "google");
       if (providers.email) emailForm.hidden = false;
-      extra.hidden = !providers.email && !providers.yandex;
+      extra.hidden = !providers.email && !providers.yandex && !providers.google;
       if (!providers.telegram) {
         message(extra.hidden ? "Способы входа пока недоступны." : "Выбери доступный способ входа.",extra.hidden);
         return;
@@ -348,7 +382,6 @@
         }
       }
       // Explicit Telegram linking retains its independently verified widget proof.
-      const bot = String(config.bot_username || "").replace(/^@/,"");
       if (!response.ok || !/^[A-Za-z0-9_]{5,32}$/.test(bot)) throw new Error("unavailable login");
       const script = document.createElement("script");
       script.async = true;

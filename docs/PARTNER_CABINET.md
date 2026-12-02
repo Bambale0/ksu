@@ -2,7 +2,7 @@
 
 **Status:** synchronized with current runtime on 2026-08-26.
 
-The partner cabinet lives inside the existing Profile shell. Referral reward percentages remain server settings (30% first line / 5% second line by default); the browser never computes partner earnings, decides referral admission or determines withdrawal eligibility.
+The partner cabinet lives inside the existing Profile shell. The server uses the configured first-line percentage for new payment commissions. Second-line invitations are counted in the cabinet. The current payment accrual path issues first-line commissions only. The browser never computes earnings, decides referral admission or determines withdrawal eligibility.
 
 ## Cabinet data
 
@@ -28,6 +28,12 @@ The cabinet shows:
 - invitations;
 - accrual history;
 - withdrawal request history.
+
+## Sharing from the browser
+
+The web partner cabinet copies `/login?startapp=ref_<telegram_id>` on the configured public HTTPS origin (https://roxyaistudio.online in production). The login page offers **Принять приглашение в Telegram**, which opens the legacy bot `start` link with the same code. The native cabinet continues to copy the bot link. Existing bot and Main Mini App URLs still work.
+
+Google, Yandex, email and browser Telegram sign-in preserve launch parameters for navigation. An ordinary referral requires a qualifying first registration through the Telegram bot or a signed Mini App launch. A web session, a browser query, or later linking of a Telegram identity never reassigns an existing account. Partner promo codes are submitted explicitly and have their own eligibility and payment rules.
 
 ## Registration-time referral admission
 

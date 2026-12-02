@@ -254,3 +254,55 @@ test('configured web login uses chat approval to issue a cookie without legacy c
   expect(await page.evaluate(()=>sessionStorage.getItem('__roxy_browser_init_data_v1'))).toBeNull();
   expect((await page.context().cookies()).some(c=>c.name==='roxy_web_session' && c.httpOnly)).toBe(true);
 });
+
+for (const query of ['startapp=ref_777', 'start_payload=ref_777', 'ref=777']) {
+  test(`web referral preserves ${query} and hands off to the existing Telegram registration`, async ({page}) => {
+    await widget(page);
+    await page.goto('/login?' + query);
+    await expect(page.getByRole('link', {name:'Принять приглашение в Telegram'}))
+      .toHaveAttribute('href', 'https://t.me/RoxyTestBot?start=ref_777');
+  });
+}
+
+test('a content deep link does not become an ordinary referral', async ({page}) => {
+  await widget(page);
+  await page.goto('/login?start_payload=trend_' + trend + '_ref_777&ref=777');
+  await expect(page.locator('[data-telegram-login]')).toBeAttached();
+  await expect(page.getByRole('link', {name:'Принять приглашение в Telegram'})).toBeHidden();
+});
+
+for (const provider of ['google', 'yandex']) {
+  test(`cancelled ${provider} sign-in keeps the referral and lets email resume it`, async ({page}) => {
+    await page.route('**/api/v1/web-auth/me', route => route.fulfill({json:{authenticated:false}}));
+    await page.route('**/api/v1/web-auth/config', route => route.fulfill({
+      json:{providers:{telegram:false,email:true,yandex:true,google:true}}
+    }));
+    const destination = '/mini-app/trend/?id=' + trend + '&startapp=ref_777';
+    const oauth = page.locator('#login-' + provider);
+    await page.context().addCookies([{
+      name:'roxy_e2e_oauth_cancel',value:'1',domain:'127.0.0.1',path:'/',
+    }]);
+    const startPath = '/api/v1/web-auth/' + provider + '/start';
+    await page.route('**/api/v1/web-auth/email/request', route => route.fulfill({json:{ok:true}}));
+    await page.route('**/api/v1/web-auth/email/verify', route => {
+      expect(route.request().postDataJSON()).toEqual({email:'guest@example.com',code:'123456',link:false});
+      return route.fulfill({json:{ok:true}});
+    });
+    await page.route('**' + destination, route => route.fulfill({contentType:'text/html; charset=utf-8',body:'<h1>Trend destination</h1>'}));
+    await page.goto('/login?trend=' + trend + '&startapp=ref_777', {waitUntil:'domcontentloaded'});
+    const [request] = await Promise.all([
+      page.waitForRequest(request => new URL(request.url()).pathname === startPath),
+      oauth.click(),
+    ]);
+    expect(new URL(request.url()).searchParams.get('next')).toBe(destination);
+    await expect(page.locator('#login-oauth-error')).toBeVisible();
+    await expect(oauth).toBeVisible();
+    expect(new URL(await oauth.getAttribute('href'), page.url()).searchParams.get('next')).toBe(destination);
+    await page.locator('#login-email').fill('guest@example.com');
+    await page.getByRole('button',{name:'Получить код'}).click();
+    await page.locator('#login-code').fill('123456');
+    await page.getByRole('button',{name:'Подтвердить код'}).click();
+    await expect(page.locator('h1')).toHaveText('Trend destination');
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(destination);
+  });
+}
