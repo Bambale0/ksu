@@ -173,10 +173,11 @@ async def approval_claim_web(
     if result[0] != "consumed" or len(result) != 3:
         raise HTTPException(409, "Login request unavailable")
     identity = json.loads(result[1])
-    user = await verified_telegram_identity(
-        session, verified_user=identity,
-        referral_code=registration_referral(payload.next) if payload else None,
-    )
+    referral_code = registration_referral(payload.next) if payload else None
+    if referral_code:
+        user = await verified_telegram_identity(session, verified_user=identity, referral_code=referral_code)
+    else:
+        user = await verified_telegram_identity(session, verified_user=identity)
     await issue_web_session(request, response, user.id)
     approval.audit(pair[0], "credential_issued", "success", int(identity["id"]))
     response.delete_cookie(approval.COOKIE, path=approval.ROOT, secure=True,
