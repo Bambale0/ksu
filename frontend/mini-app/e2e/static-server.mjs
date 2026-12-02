@@ -56,6 +56,42 @@ function safeFile(urlPath) {
 }
 
 const server = createServer((req, res) => {
+  // Opt-in browser test fixture. Real HTTP Set-Cookie and Cookie handling avoids
+  // engine-specific interception metadata (WebKit may omit Cookie in route headers).
+  // This server is only used by Playwright, never by the production API.
+  const cookies = new Set((req.headers.cookie || '').split(/;\s*/));
+  const fixture = cookies.has('roxy_e2e_cookie_fixture=1');
+  const pathname = (req.url || '').split('?')[0];
+  const sessionValid = cookies.has('roxy_web_session=fixture-cookie') || cookies.has('roxy_web_session=test-cookie');
+  const fixtureJson = (body, status = 200, headers = {}) => {
+    res.writeHead(status, {'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers});
+    res.end(JSON.stringify(body));
+  };
+  if (fixture && pathname === '/api/v1/web-auth/telegram' && req.method === 'POST') {
+    req.resume();
+    fixtureJson({ok:true,user_id:'11111111-1111-4111-8111-111111111111'},200,
+      {'set-cookie':'roxy_web_session=fixture-cookie; Path=/; HttpOnly; SameSite=Lax'});
+    return;
+  }
+  if (fixture && pathname === '/api/v1/web-auth/me' && req.method === 'GET') {
+    fixtureJson({authenticated:sessionValid,user_id:sessionValid?'11111111-1111-4111-8111-111111111111':null});
+    return;
+  }
+  if (fixture && pathname === '/api/v1/generations/gen_source/actions/remix' && req.method === 'POST') {
+    req.resume();
+    if (!sessionValid || req.headers['x-telegram-init-data']) {
+      fixtureJson({detail:'Cookie-only authentication required'},401);
+    } else {
+      fixtureJson({id:'gen_child',status:'queued',parent_generation_id:'gen_source',action_type:'remix',cost_rox:'25.00'},202);
+    }
+    return;
+  }
+  // Unmocked web-auth endpoints represent an older API, not an HTML app page.
+  if ((req.url || '').startsWith('/api/v1/web-auth/')) {
+    res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({detail:'Not found'}));
+    return;
+  }
   const file = safeFile(req.url || '/');
   if (!file || !existsSync(file)) {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });

@@ -152,6 +152,7 @@ test('original Mini App promos retain their whole image and partner destination'
   // while disabling smooth scrolling and animated ancestor geometry in WebKit.
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.addInitScript(()=>sessionStorage.setItem('__roxy_browser_init_data_v1',JSON.stringify({initData:'query_id=fixture&hash=fixture',expiresAt:Date.now()+60000})));
+  await page.route('**/api/v1/web-auth/me',route=>route.fulfill({status:404,json:{detail:'legacy deployment'}}));
   await page.route('**/api/v1/me',route=>route.fulfill({json:{id:'fixture',telegram_id:42}}));
   await page.goto('/?ref=QA&unknown=discard');
   for(const selector of ['#creators .promo-art','.final-section .promo-art']){

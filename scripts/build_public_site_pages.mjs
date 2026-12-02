@@ -279,7 +279,7 @@ const toolsData=[
     ]
   }
 ];
-const loginVersion="cc236e8c98d8";
+const loginVersion="6eb27e3cf267";
 function buildPages(home,pageData,toolsData,loginVersion){
  const result={};
  const shell=home.match(/^(.*?)<main id="content">/s)?.[1],suffix=home.match(/<\/main>([\s\S]*)$/)?.[1];
@@ -350,7 +350,7 @@ function buildPages(home,pageData,toolsData,loginVersion){
     <div class="page-details"><article class="detail-panel"><h2>Как начать</h2><p>Войди в действующий аккаунт, открой партнёрский раздел, изучи условия и скопируй персональную ссылку. Не создавай второй профиль ради участия.</p></article><article class="detail-panel"><h2>Как проверить начисления</h2><p>Открой историю в кабинете. Если ожидаемая операция не отображается, обратись в поддержку с данными операции, не передавая пароли или коды входа.</p></article></div>
   </section>`;
  result.partners=clean(pre("partners","Партнёрам","Партнёрская программа и программа авторов ROXY. Условия участия, персональные ссылки и начисления.","/partners","/partners"," partners-page")+`<main id="content">\n    ${partners}\n    ${next("/pricing","Цены и пополнение")}\n  </main>`+end());
- const loginShell=pre("login","Вход","Вход в ROXY AI STUDIO через Telegram.","/login","/login"," login-page")
+ const loginShell=pre("login","Вход","Вход в ROXY AI STUDIO через подтверждённый способ авторизации.","/login","/login"," login-page")
     .replace('name="robots" content="index,follow"','name="robots" content="noindex,nofollow"')
     .replace('href="/login" data-app-link>Начать <span aria-hidden="true">↗</span>','href="/" data-site-link>На главную <span aria-hidden="true">↗</span>');
  const login=`<section class="section login-layout" aria-labelledby="login-title">
@@ -363,9 +363,16 @@ function buildPages(home,pageData,toolsData,loginVersion){
    </div>
    <div class="login-panel">
     <h2>Вход в ROXY</h2>
-    <p>Подтверди вход через Telegram, чтобы продолжить с существующим профилем.</p>
+    <p>Войди тем способом, который привязан к твоему аккаунту. Дополнительный способ можно привязать после входа.</p>
     <p class="login-target" id="login-target" hidden>После входа откроется выбранный тренд.</p>
     <div class="login-widget" id="login-widget" aria-live="polite"></div>
+    <div id="login-extra" hidden>
+      <a class="button button-outline" id="login-yandex" hidden>Войти с Яндекс ID ↗</a>
+      <form id="login-email-form" hidden><label for="login-email">Электронная почта</label><input id="login-email" type="email" autocomplete="email" required maxlength="254"><button class="button button-outline" type="submit">Получить код</button></form>
+      <form id="login-code-form" hidden><label for="login-code">Код из письма</label><input id="login-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button class="button button-primary" type="submit">Подтвердить код</button></form>
+    </div>
+    <a class="button button-outline" id="login-link" href="/login?mode=link" hidden>Привязать способ входа</a>
+    <button class="button button-outline" type="button" id="login-logout" hidden>Выйти из аккаунта</button>
     <p class="login-status" id="login-status" role="status" aria-live="polite">Подключаем безопасный вход…</p>
     <a class="button button-primary" id="login-continue" hidden>Продолжить в студии ↗</a>
     <button class="button button-outline" type="button" id="login-retry" hidden>Попробовать ещё раз</button>

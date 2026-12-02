@@ -115,12 +115,12 @@ function json(route, body, status = 200) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
-async function mockActionApp(page, { rejectContext = false, legacyAspectRatio = false } = {}) {
-  await page.addInitScript(() => {
+async function mockActionApp(page, { rejectContext = false, legacyAspectRatio = false, web = false } = {}) {
+  await page.addInitScript(({web}) => {
     window.Telegram = {
       WebApp: {
-        initData: 'query_id=e2e&hash=test',
-        initDataUnsafe: { user: { id: 777, first_name: 'QA', username: 'qa_user' } },
+        initData: web ? '' : 'query_id=e2e&hash=test',
+        initDataUnsafe: web ? {} : { user: { id: 777, first_name: 'QA', username: 'qa_user' } },
         ready() {},
         expand() {},
         onEvent() {},
@@ -129,7 +129,11 @@ async function mockActionApp(page, { rejectContext = false, legacyAspectRatio = 
         HapticFeedback: { impactOccurred() {}, notificationOccurred() {}, selectionChanged() {} },
       },
     };
-  });
+  }, {web});
+  if(web) await page.context().addCookies([
+    {name:'roxy_e2e_cookie_fixture',value:'1',url:'http://127.0.0.1:3017/',httpOnly:true,sameSite:'Lax'},
+    {name:'roxy_web_session',value:'test-cookie',url:'http://127.0.0.1:3017/',httpOnly:true,sameSite:'Lax'},
+  ]);
 
   await page.route('https://cdn.roxy.local/**', (route) => route.fulfill({
     status: 200,
@@ -142,6 +146,8 @@ async function mockActionApp(page, { rejectContext = false, legacyAspectRatio = 
     const path = url.pathname;
     const method = route.request().method();
 
+    if (path === '/api/v1/web-auth/me') return web ? route.continue() : json(route,{authenticated:false});
+    if (web && path === '/api/v1/generations/gen_source/actions/remix' && method === 'POST') return route.continue();
     if (path === '/api/v1/generation-action-contexts/ctx_animate') {
       return json(route, contextFor('animate'));
     }
@@ -182,8 +188,8 @@ async function openAction(page, action) {
   await expect(page.getByAltText('Исходная генерация')).toBeVisible();
 }
 
-test('Remix opens exact source, quotes and submits an explicit derivative', async ({ page }) => {
-  await mockActionApp(page);
+for (const web of [false,true]) test(web ? 'verified cookie session submits a derivative without Telegram credentials' : 'Remix opens exact source, quotes and submits an explicit derivative', async ({ page }) => {
+  await mockActionApp(page,{web});
   await openAction(page, 'remix');
   await expect(page.getByRole('heading', { name: 'Что изменить?' })).toBeVisible();
   await page.getByPlaceholder('Например: сделай вечерний свет и красное платье').fill('Сделай платье синим');
@@ -193,6 +199,12 @@ test('Remix opens exact source, quotes and submits an explicit derivative', asyn
   await page.getByRole('button', { name: /Ремикс/ }).last().click();
   const request = await submitted;
   const body = request.postDataJSON();
+  if(web) {
+    // The real HTTP fixture returns 202 only with a valid Cookie and no Telegram header.
+    expect((await request.response()).status()).toBe(202);
+    expect((await request.allHeaders())['x-telegram-init-data']).toBeUndefined();
+    expect((await page.context().cookies()).some(c=>c.name==='roxy_web_session' && c.value==='test-cookie' && c.httpOnly)).toBe(true);
+  }
   expect(body.model_id).toBe('nano-banana-edit');
   expect(body.prompt).toBe('Сделай платье синим');
 });

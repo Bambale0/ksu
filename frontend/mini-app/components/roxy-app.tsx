@@ -10,7 +10,7 @@ import { aspectRatioError, normalizeAspectRatioFields, normalizeAspectRatioValue
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { generationFailureMessage } from "@/lib/generation-delivery";
-import { haptic, initTelegram, notify, syncSafeArea, telegram , openWebPayments } from "@/lib/telegram";
+import { isWebSessionAuthenticated, haptic, initTelegram, notify, syncSafeArea, telegram, openWebPayments } from "@/lib/telegram";
 import type { Draft, FeedCard, Generation, GenerationModel, GenerationModelFamily, Me, Quote, Route, UiField } from "@/lib/types";
 import { Icon, type IconName } from "./icons";
 import { WebProfileLogout } from "./web-profile-logout";
@@ -280,7 +280,7 @@ export function RoxyApp() {
   const loadProfile = useCallback(async () => {
     const [works, publications] = await Promise.all([
       api.generations("limit=24&status=succeeded"),
-      me ? api.profileFeed(String(me.telegram_id), 0) : Promise.resolve({ items: [] as FeedCard[] }),
+      me ? api.profileFeed(me.telegram_id ? String(me.telegram_id) : me.id, 0) : Promise.resolve({ items: [] as FeedCard[] }),
     ]);
     setProfileWorks(works.items);
     setProfilePublications(publications.items);
@@ -299,10 +299,10 @@ export function RoxyApp() {
       try {
         const [modelResult, meResult, recentResult, feedResult, onboardingResult] = await Promise.allSettled([
           api.models(),
-          tg?.initData ? api.me() : Promise.resolve(null),
-          tg?.initData ? api.generations("limit=12") : Promise.resolve({ items: [] }),
-          tg?.initData ? api.feed("recent", 0) : Promise.resolve({ items: [] }),
-          tg?.initData ? api.onboarding() : Promise.resolve(null),
+          (tg?.initData || isWebSessionAuthenticated()) ? api.me() : Promise.resolve(null),
+          (tg?.initData || isWebSessionAuthenticated()) ? api.generations("limit=12") : Promise.resolve({ items: [] }),
+          (tg?.initData || isWebSessionAuthenticated()) ? api.feed("recent", 0) : Promise.resolve({ items: [] }),
+          (tg?.initData || isWebSessionAuthenticated()) ? api.onboarding() : Promise.resolve(null),
         ]);
         if (!active) return;
         if (modelResult.status === "fulfilled") {
@@ -572,7 +572,7 @@ function CreateScreen({ models, families, me, onBalance, onCreated, showToast }:
 
   const submit = async () => {
     if (!selected || !draft || errors.length || !quote || submitting) return;
-    if (!telegram()?.initData) { showToast("Откройте ROXY через Telegram-бота"); return; }
+    if (!telegram()?.initData && !isWebSessionAuthenticated()) { showToast("Войдите в ROXY, чтобы создать генерацию"); return; }
     setSubmitting(true);
     try {
       const created = await api.create(buildPayload(selected, draft));

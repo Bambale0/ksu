@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -9,6 +8,8 @@ from pydantic import BaseModel, Field
 from app.api.deps import RedisDep, SessionDep
 from app.services import browser_approval as approval
 from app.services.browser_approval_policy import configured_browser_approval
+from app.services.web_identity import verified_telegram_identity
+from app.services.web_sessions import assert_first_party, issue_web_session
 from app.core.config import settings
 from app.core.telegram_browser_auth import (
     build_browser_init_data,
@@ -83,26 +84,7 @@ class ApprovalStart(BaseModel):
 
 
 def _approval_origin(request: Request) -> None:
-    configured = urlsplit(settings.public_base_url)
-    expected = f"{configured.scheme}://{configured.netloc}"
-    allowed_origins = {expected} if configured.netloc else set()
-    for origin in settings.browser_approval_additional_origins:
-        try:
-            parsed = urlsplit(origin)
-            valid_port = parsed.port is None or 0 < parsed.port <= 65535
-        except ValueError:
-            continue
-        if (
-            parsed.scheme == "https"
-            and parsed.hostname
-            and origin == f"https://{parsed.netloc}"
-            and "@" not in parsed.netloc
-            and "*" not in parsed.netloc
-            and valid_port
-        ):
-            allowed_origins.add(origin)
-    if request.headers.get("origin") not in allowed_origins:
-        raise HTTPException(403, "Invalid origin")
+    assert_first_party(request)
 
 
 def _approval_cookie(request: Request):
@@ -168,6 +150,30 @@ async def approval_claim(request: Request, response: Response, redis: RedisDep):
                            httponly=True, samesite="lax")
     _approval_no_store(response)
     return {"ok": True, "init_data": init_data, "expires_in": 86400, "purpose": result[2]}
+
+
+@router.post("/approval/claim-web")
+async def approval_claim_web(
+    request: Request, response: Response, redis: RedisDep, session: SessionDep,
+):
+    """Exchange an owner-approved, proof-bound request for a first-party session."""
+    _approval_origin(request)
+    if not settings.bot_token:
+        raise HTTPException(503, "Telegram login unavailable")
+    pair = _approval_cookie(request)
+    if not pair:
+        raise HTTPException(401, "No login request")
+    result = await approval.transition(redis, pair[0], "claim", proof=pair[1])
+    if result[0] != "consumed" or len(result) != 3:
+        raise HTTPException(409, "Login request unavailable")
+    identity = json.loads(result[1])
+    user = await verified_telegram_identity(session, verified_user=identity)
+    await issue_web_session(request, response, user.id)
+    approval.audit(pair[0], "credential_issued", "success", int(identity["id"]))
+    response.delete_cookie(approval.COOKIE, path=approval.ROOT, secure=True,
+                           httponly=True, samesite="lax")
+    _approval_no_store(response)
+    return {"ok": True, "web_session": True, "user_id": str(user.id), "purpose": result[2]}
 
 
 @router.post("/approval/cancel")

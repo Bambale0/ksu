@@ -13,6 +13,7 @@ import {
   copyToClipboard,
   haptic,
   initTelegram,
+  isWebSessionAuthenticated,
   notify,
   openExternalLink,
   openTelegramShare,
@@ -333,7 +334,7 @@ function GenerationActionApp({ generationId, action, actionContextId }: { genera
 
   const submitDerivative = async () => {
     if (!context || !model || formError || !quote || submitting) return;
-    if (!telegram()?.initData) { setError("Откройте ROXY через Telegram-бота"); return; }
+    if (!telegram()?.initData && !isWebSessionAuthenticated()) { setError("Войдите в ROXY, чтобы создать генерацию"); return; }
     setSubmitting(true);
     setError("");
     try {

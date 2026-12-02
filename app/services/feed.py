@@ -643,7 +643,7 @@ class FeedService:
                 or author.username
                 or "Пользователь Ксю",
             },
-            "author_referral_code": str(author.telegram_id),
+            "author_referral_code": str(author.telegram_id) if author.telegram_id is not None else "",
             "author_photo_url": None,
             "is_mine": generation.user_id == viewer_user_id,
             "feed_blurred": bool(moderation and moderation.state == "blurred"),
@@ -1034,7 +1034,7 @@ class FeedService:
         return bot_start_link(payload)
 
     @classmethod
-    def share_payload(cls, generation: Generation, author_telegram_id: int) -> dict[str, object]:
+    def share_payload(cls, generation: Generation, author_telegram_id: int | None) -> dict[str, object]:
         """Post-publish share payload for author-side success/share screens.
 
         ``link`` opens the post preview in the bot chat (``start``), ``share_url`` is a ready ``t.me/share/url`` link
@@ -1042,7 +1042,10 @@ class FeedService:
         into any messenger.
         """
 
-        link = cls.post_deep_link(generation.id, str(author_telegram_id))
+        link = (
+            cls.post_deep_link(generation.id, str(author_telegram_id))
+            if author_telegram_id is not None else None
+        )
         share_text = f"Посмотри мою работу в ROXY ✨\n{link}" if link else "Посмотри мою работу в ROXY ✨"
         share_url = None
         if link:
@@ -1066,6 +1069,23 @@ class FeedService:
     def remix_deep_link(cls, generation_id: uuid.UUID, author_referral_code: str) -> str | None:
         payload = remix_payload(generation_id, author_referral_code)
         return bot_start_link(payload)
+
+    @classmethod
+    async def author_by_profile_key(cls, session: AsyncSession, profile_key: str) -> User:
+        """Public profile feeds accept canonical UUID or legacy Telegram referral."""
+        # Keep numeric legacy referral codes unambiguous (UUID accepts 32 digits).
+        if profile_key.isdecimal():
+            return await cls.author_by_referral_code(session, profile_key)
+        try:
+            author_id = uuid.UUID(profile_key)
+        except (ValueError, AttributeError) as exc:
+            raise FeedNotFoundError("Profile not found") from exc
+        author = await session.scalar(
+            select(User).where(User.id == author_id, User.is_active.is_(True))
+        )
+        if author is None:
+            raise FeedNotFoundError("Profile not found")
+        return author
 
     @staticmethod
     async def author_by_referral_code(session: AsyncSession, referral_code: str) -> User:

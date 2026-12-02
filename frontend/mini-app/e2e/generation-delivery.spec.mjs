@@ -36,7 +36,7 @@ async function telegramWithoutChat(page) {
   });
 }
 
-async function fakeApi(page, { taskId, details, failListTimes = 0 }) {
+async function fakeApi(page, { taskId, details, failListTimes = 0, web = false }) {
   let detailRequests = 0;
   let creates = 0;
   let listRequests = 0;
@@ -48,8 +48,9 @@ async function fakeApi(page, { taskId, details, failListTimes = 0 }) {
     const json = (value, status = 200) => route.fulfill({
       status, contentType: 'application/json', body: JSON.stringify(value),
     });
+    if (path === '/api/v1/web-auth/me' && web) return route.continue();
     if (path === '/api/v1/me') return json({
-      id: 'signed-qa-user', telegram_id: 777, first_name: 'QA',
+      id: web ? '11111111-1111-4111-8111-111111111111' : 'signed-qa-user', telegram_id: web ? null : 777, first_name: 'QA',
       balance_rox: '25.00', is_admin: false,
     });
     if (path === '/api/v1/onboarding') return json({ enabled: false, completed: true });
@@ -676,4 +677,37 @@ test('prompt length rejection explains the limit in live feedback, history and p
   await expect(page.locator('.preview-card')).toContainText(message);
   expect(counts.creates()).toBe(0);
   await expect(page.locator('body')).not.toContainText('prompt_too_long');
+});
+
+
+test('web-only pending generation survives reload and delivers owned media without Telegram ID', async ({page})=>{
+  const owner='11111111-1111-4111-8111-111111111111';
+  const foreign='99999999-9999-4999-8999-999999999999';
+  await page.context().addCookies([
+    {name:'roxy_e2e_cookie_fixture',value:'1',url:'http://127.0.0.1:3017/',httpOnly:true},
+    {name:'roxy_web_session',value:'test-cookie',url:'http://127.0.0.1:3017/',httpOnly:true},
+  ]);
+  await page.addInitScript(({owner,foreign,id})=>{
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:true});
+    window.Telegram={WebApp:{initData:'',initDataUnsafe:{},ready(){},expand(){},onEvent(){},offEvent(){}}};
+    if (!sessionStorage.getItem('delivery-seeded')) {
+      localStorage.setItem('roxy.generation-delivery.v1.'+owner,JSON.stringify([{id,at:Date.now()}]));
+      localStorage.setItem('roxy.generation-delivery.v1.'+foreign,JSON.stringify([{id:foreign,at:Date.now()}]));
+      sessionStorage.setItem('delivery-seeded','1');
+    }
+  },{owner,foreign,id:TREND_TASK_ID});
+  let ready=false;
+  const counts=await fakeApi(page,{web:true,taskId:TREND_TASK_ID,details:()=>task(TREND_TASK_ID,ready?'succeeded':'generating',ready)});
+  const forbidden=[];
+  page.on('request',req=>{if(new URL(req.url()).pathname==='/api/v1/generations/'+foreign)forbidden.push(req.url());});
+  await page.goto('/mini-app/?route=history');
+  await expect.poll(()=>counts.detailRequests()).toBeGreaterThan(0);
+  await page.reload();
+  ready=true;
+  await expect(page.locator('.history-card').first()).toContainText('Готово',{timeout:20000});
+  await page.locator('.history-card').first().click();
+  await expect(page.locator('.preview-media img')).toHaveAttribute('src',IMAGE_URL);
+  await expect.poll(()=>page.evaluate(owner=>JSON.parse(localStorage.getItem('roxy.generation-delivery.v1.'+owner)||'[]').length,owner)).toBe(0);
+  expect(forbidden).toEqual([]);
+  expect(await page.evaluate(foreign=>JSON.parse(localStorage.getItem('roxy.generation-delivery.v1.'+foreign)).length,foreign)).toBe(1);
 });

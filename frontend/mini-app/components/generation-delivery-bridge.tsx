@@ -35,8 +35,9 @@ const MAX_DISCOVERY_RETRIES = 5;
 export function GenerationDeliveryBridge() {
   useEffect(() => {
     const pending = new Map<string, PollState>();
-    const beforeIdentity = new Set<string>();
-    let identity: number | null = null;
+    const beforeIdentity = new Map<string, number | null>();
+    let identity: string | number | null = null;
+    let legacyTelegramId: number | null = null;
     let disposed = false;
     let connecting = false;
     let polling = false;
@@ -54,7 +55,13 @@ export function GenerationDeliveryBridge() {
     };
 
     const persist = () => {
-      if (identity !== null) savePendingGenerationIds(identity, [...pending.keys()]);
+      if (identity === null) return;
+      const ids = [...pending.keys()];
+      savePendingGenerationIds(identity, ids);
+      // Preserve rolling-upgrade recovery for the verified linked Telegram account.
+      if (legacyTelegramId !== null && legacyTelegramId !== identity) {
+        savePendingGenerationIds(legacyTelegramId, ids);
+      }
     };
 
     const schedule = (delay: number) => {
@@ -214,12 +221,16 @@ export function GenerationDeliveryBridge() {
       connecting = true;
       try {
         const me = await api.me();
-        if (disposed || !Number.isSafeInteger(me.telegram_id) || me.telegram_id <= 0) return;
-        identity = me.telegram_id;
+        if (disposed) return;
+        legacyTelegramId = typeof me.telegram_id === "number" && Number.isSafeInteger(me.telegram_id) && me.telegram_id > 0 ? me.telegram_id : null;
+        // Canonical identity comes from authenticated /me, never from browser hints.
+        identity = isGenerationId(me.id) ? me.id.toLowerCase() : legacyTelegramId;
+        if (identity === null) return;
         const deepLinkId = new URLSearchParams(window.location.search).get("generation");
         addTasks([
           ...readPendingGenerationIds(identity),
-          ...beforeIdentity,
+          ...(legacyTelegramId !== null && legacyTelegramId !== identity ? readPendingGenerationIds(legacyTelegramId) : []),
+          ...[...beforeIdentity].filter(([, hint]) => hint === null || hint === legacyTelegramId).map(([id]) => id),
           ...(deepLinkId ? [deepLinkId] : []),
         ]);
         beforeIdentity.clear();
@@ -235,9 +246,9 @@ export function GenerationDeliveryBridge() {
     const onTracked = (event: Event) => {
       const detail = (event as CustomEvent<{ ids?: string[]; telegramId?: number | null }>).detail;
       if (!detail || !Array.isArray(detail.ids)) return;
-      if (identity !== null && detail.telegramId && detail.telegramId !== identity) return;
+      if (identity !== null && detail.telegramId && detail.telegramId !== legacyTelegramId) return;
       if (identity === null) {
-        detail.ids.forEach((id) => beforeIdentity.add(id));
+        detail.ids.forEach((id) => { if (isGenerationId(id)) beforeIdentity.set(id, detail.telegramId ?? null); });
       } else {
         addTasks(detail.ids);
       }
@@ -250,7 +261,10 @@ export function GenerationDeliveryBridge() {
       }
       if (identity === null) void connect();
       else {
-        addTasks(readPendingGenerationIds(identity));
+        addTasks([
+          ...readPendingGenerationIds(identity),
+          ...(legacyTelegramId !== null && legacyTelegramId !== identity ? readPendingGenerationIds(legacyTelegramId) : []),
+        ]);
         void discover();
         if (pending.size) schedule(0);
       }

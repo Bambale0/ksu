@@ -542,3 +542,10 @@ main > .pricing-section,main > .editorial-detail{padding-top:clamp(48px,6vw,96px
 .login-widget .approval-panel{display:grid;gap:12px;width:100%}
 .approval-panel .approval-code{display:block;text-align:center;letter-spacing:.18em;font-variant-numeric:tabular-nums;font-size:clamp(28px,5vw,42px);color:#e5b5ff;padding:14px;border:1px solid var(--campaign-edge);border-radius:12px}
 .login-widget .button{width:100%;justify-content:center}
+
+.login-panel form{display:grid;gap:8px;margin-top:16px}
+.login-panel form label{font-size:14px;color:var(--campaign-muted)}
+.login-panel form input{width:100%;min-width:0;min-height:48px;padding:12px 14px;border-radius:10px;border:1px solid var(--campaign-edge);background:#17121f;color:#f7edff;font:inherit}
+.login-panel form input:focus-visible{outline:2px solid #dfb3ff;outline-offset:2px}
+
+.login-panel [hidden]{display:none!important}

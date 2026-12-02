@@ -21,6 +21,23 @@ class UserService:
         user.last_name = telegram_user.last_name
         user.language_code = telegram_user.language_code
 
+    @staticmethod
+    async def initialize_registration_wallet(session: AsyncSession, user: User) -> None:
+        """Apply the configured registration entitlement in the caller's transaction."""
+        await WalletService.ensure_wallet(session, user.id)
+        promo_program = await PartnerPromoProgramService.get_config(session)
+        if promo_program.welcome_rox > 0:
+            await WalletService.credit(
+                session,
+                user_id=user.id,
+                amount=promo_program.welcome_rox,
+                kind="welcome_bonus",
+                reference_type="registration",
+                reference_id=str(user.id),
+                idempotency_key=f"welcome:{user.id}",
+                reason="registration_welcome",
+            )
+
     @classmethod
     async def get_or_create(
         cls,
@@ -66,19 +83,7 @@ class UserService:
             # ON CONFLICT waits for that transaction to resolve before this branch.
             return user
 
-        await WalletService.ensure_wallet(session, user.id)
-        promo_program = await PartnerPromoProgramService.get_config(session)
-        if promo_program.welcome_rox > 0:
-            await WalletService.credit(
-                session,
-                user_id=user.id,
-                amount=promo_program.welcome_rox,
-                kind="welcome_bonus",
-                reference_type="registration",
-                reference_id=str(user.id),
-                idempotency_key=f"welcome:{user.id}",
-                reason="registration_welcome",
-            )
+        await cls.initialize_registration_wallet(session, user)
 
         await ReferralAntifraudService.attach_new_user(
             session,

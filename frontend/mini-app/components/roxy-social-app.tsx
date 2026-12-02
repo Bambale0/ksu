@@ -15,7 +15,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { api } from "@/lib/api";
 import { generationFailureMessage, isGenerationMediaReady, isTerminalGeneration, subscribeToGenerationUpdates } from "@/lib/generation-delivery";
 import { SavedReferencePicker } from "@/lib/reference-memory";
-import { haptic, initTelegram, notify, syncSafeArea, telegram , openWebPayments } from "@/lib/telegram";
+import { isWebSessionAuthenticated, haptic, initTelegram, notify, syncSafeArea, telegram, openWebPayments } from "@/lib/telegram";
 import type {
   ActivePromo,
   Draft,
@@ -516,7 +516,7 @@ export function RoxySocialApp() {
   const loadProfile = useCallback(async () => {
     const [works, publications, promo] = await Promise.all([
       api.generations("limit=36&status=succeeded"),
-      me ? api.profileFeed(String(me.telegram_id), 0) : Promise.resolve({ items: [] as FeedCard[] }),
+      me ? api.profileFeed(me.telegram_id ? String(me.telegram_id) : me.id, 0) : Promise.resolve({ items: [] as FeedCard[] }),
       api.activePromo().catch(() => null),
     ]);
     const ownPublished = works.items.filter(isPublishedGeneration);
@@ -602,7 +602,7 @@ export function RoxySocialApp() {
 
     (async () => {
       try {
-        const meResult = await (tg?.initData ? api.me() : Promise.resolve(null));
+        const meResult = await ((tg?.initData || isWebSessionAuthenticated()) ? api.me() : Promise.resolve(null));
         if (!active) return;
         if (meResult) setMe(meResult);
       } catch {
@@ -611,7 +611,7 @@ export function RoxySocialApp() {
       } finally {
         if (active) setBooting(false);
       }
-      if (!active || !tg?.initData) return;
+      if (!active || !(tg?.initData || isWebSessionAuthenticated())) return;
     })();
 
     const onPop = () => setRoute(initialRoute());
@@ -654,7 +654,7 @@ export function RoxySocialApp() {
   }, [feedSort, loadFeed, route]);
 
   useEffect(() => {
-    if (booting || !telegram()?.initData) return;
+    if (booting || (!telegram()?.initData && !isWebSessionAuthenticated())) return;
     const generationId = new URL(window.location.href).searchParams.get("generation");
     if (!generationId || deepLinkedGeneration.current === generationId) return;
     deepLinkedGeneration.current = generationId;
@@ -949,7 +949,7 @@ function CreateScreen({ launch, models, families, me, onBalance, onCreated, show
 
   const submit = async () => {
     if (!selected || !draft || errors.length || !quote || submitting) return;
-    if (!telegram()?.initData) { showToast("Откройте ROXY через Telegram-бота"); return; }
+    if (!telegram()?.initData && !isWebSessionAuthenticated()) { showToast("Войдите в ROXY, чтобы создать генерацию"); return; }
     setSubmitting(true);
     try {
       const created = await api.create(buildPayload(selected, draft));

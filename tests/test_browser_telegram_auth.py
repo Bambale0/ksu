@@ -79,6 +79,8 @@ def test_mini_app_browser_auth_reuses_same_frontend_and_headers() -> None:
     assert "CanonicalLoginRedirect" in boundary
     assert '/login?resume=1' in boundary
     assert "TelegramBrowserLogin" not in boundary
+    assert 'fetch("/api/v1/web-auth/me"' in boundary
+    assert "window.__ROXY_WEB_SESSION_AUTHENTICATED__" in boundary
     assert "getInitDataFallback" in boundary
     assert "getBrowserInitData" in boundary
     assert "tg.initData = browserInitData" not in boundary
@@ -108,5 +110,5 @@ def test_mini_app_browser_auth_reuses_same_frontend_and_headers() -> None:
     assert "tg.initData = recoveredInitData" in telegram
     assert "telegram-web-app.js" in layout
     assert "const tg = initTelegram();" in social
-    assert "tg?.initData ? api.me()" in social
+    assert "api.me()" in social
     assert "const tg = initTelegram();" in action

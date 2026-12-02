@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0c0813">
-  <meta name="description" content="Вход в ROXY AI STUDIO через Telegram.">
+  <meta name="description" content="Вход в ROXY AI STUDIO через подтверждённый способ авторизации.">
   <meta name="robots" content="noindex,nofollow">
   <link rel="canonical" href="https://ksuapi.xn--e1aikcel5c5a.online/login">
   <meta property="og:url" content="https://ksuapi.xn--e1aikcel5c5a.online/login">
   <meta property="og:type" content="website">
   <meta property="og:title" content="ROXY AI STUDIO — Вход">
-  <meta property="og:description" content="Вход в ROXY AI STUDIO через Telegram.">
+  <meta property="og:description" content="Вход в ROXY AI STUDIO через подтверждённый способ авторизации.">
   <meta property="og:image" content="https://ksuapi.xn--e1aikcel5c5a.online/site-assets/roxy-social-preview.png?v=3e595c1ac488">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -19,8 +19,8 @@
   <meta name="twitter:image" content="https://ksuapi.xn--e1aikcel5c5a.online/site-assets/roxy-social-preview.png?v=3e595c1ac488">
   <title>ROXY AI STUDIO — Вход</title>
   <link rel="icon" type="image/svg+xml" href="/site-assets/roxy-mark.svg">
-  <link rel="stylesheet" href="/site-assets/styles.css?v=5137e926521c">
-  <link rel="stylesheet" href="/site-assets/experience.css?v=318acaa90dfb">
+  <link rel="stylesheet" href="/site-assets/styles.css?v=3c2d1fe182c3">
+  <link rel="stylesheet" href="/site-assets/experience.css?v=298f3d643216">
   <link rel="stylesheet" href="/site-assets/navbar.css?v=076b7170985d">
 </head>
 <body class="subpage login-page" data-page="login">
@@ -56,9 +56,16 @@
    </div>
    <div class="login-panel">
     <h2>Вход в ROXY</h2>
-    <p>Подтверди вход через Telegram, чтобы продолжить с существующим профилем.</p>
+    <p>Войди тем способом, который привязан к твоему аккаунту. Дополнительный способ можно привязать после входа.</p>
     <p class="login-target" id="login-target" hidden>После входа откроется выбранный тренд.</p>
     <div class="login-widget" id="login-widget" aria-live="polite"></div>
+    <div id="login-extra" hidden>
+      <a class="button button-outline" id="login-yandex" hidden>Войти с Яндекс ID ↗</a>
+      <form id="login-email-form" hidden><label for="login-email">Электронная почта</label><input id="login-email" type="email" autocomplete="email" required maxlength="254"><button class="button button-outline" type="submit">Получить код</button></form>
+      <form id="login-code-form" hidden><label for="login-code">Код из письма</label><input id="login-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button class="button button-primary" type="submit">Подтвердить код</button></form>
+    </div>
+    <a class="button button-outline" id="login-link" href="/login?mode=link" hidden>Привязать способ входа</a>
+    <button class="button button-outline" type="button" id="login-logout" hidden>Выйти из аккаунта</button>
     <p class="login-status" id="login-status" role="status" aria-live="polite">Подключаем безопасный вход…</p>
     <a class="button button-primary" id="login-continue" hidden>Продолжить в студии ↗</a>
     <button class="button button-outline" type="button" id="login-retry" hidden>Попробовать ещё раз</button>
@@ -86,6 +93,6 @@
   <script src="/site-assets/navbar.js?v=5d2f14d19660" defer></script>
 <script src="/site-assets/public-pricing.js?v=c13e89a45712" defer></script>
 <script src="/site-assets/commercial-motion.js?v=5e5c1719dc89" defer></script>
-<script src="/site-assets/site-login.js?v=cc236e8c98d8" defer></script>
+<script src="/site-assets/site-login.js?v=6eb27e3cf267" defer></script>
 </body>
 </html>
