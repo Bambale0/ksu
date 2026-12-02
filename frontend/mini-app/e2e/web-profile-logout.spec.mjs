@@ -70,7 +70,7 @@ async function openProfile(page, { telegram = false, failLogout = false, referra
   await page.route('**/login', (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>ROXY AI STUDIO — вход</title><p>Войти в аккаунт</p>' }));
 
-  await page.goto('/mini-app/?route=profile');
+  await page.goto('/mini-app/?route=profile', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.profile-screen')).toBeVisible();
   await expect.poll(()=>profileKeys.length).toBeGreaterThan(0);
   expect(profileKeys.every(key=>key===(telegram || referral ? '777' : WEB_ME.id))).toBe(true);
@@ -128,7 +128,7 @@ for (const mode of ['cookie web', 'legacy web', 'native Telegram']) {
       });
     });
     await openProfile(page, { telegram, referral, legacyBrowser: mode === 'legacy web' });
-    await page.goto('/mini-app/?route=partners');
+    await page.goto('/mini-app/?route=partners', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Скопировать обычную реферальную ссылку' }).click();
     expect(await page.evaluate(() => window.__copiedReferral)).toBe(
       telegram ? referral.referral_link : referral.referral_web_link,

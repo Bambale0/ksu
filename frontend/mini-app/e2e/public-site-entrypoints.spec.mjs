@@ -279,18 +279,22 @@ for (const provider of ['google', 'yandex']) {
     }));
     const destination = '/mini-app/trend/?id=' + trend + '&startapp=ref_777';
     const oauth = page.locator('#login-' + provider);
-    await page.route('**/api/v1/web-auth/' + provider + '/start?**', route => {
-      expect(new URL(route.request().url()).searchParams.get('next')).toBe(destination);
-      return route.fulfill({status:303,headers:{location:'/login?error=' + provider + '&resume=1&startapp=ref_777'}});
-    });
+    await page.context().addCookies([{
+      name:'roxy_e2e_oauth_cancel',value:'1',domain:'127.0.0.1',path:'/',
+    }]);
+    const startPath = '/api/v1/web-auth/' + provider + '/start';
     await page.route('**/api/v1/web-auth/email/request', route => route.fulfill({json:{ok:true}}));
     await page.route('**/api/v1/web-auth/email/verify', route => {
       expect(route.request().postDataJSON()).toEqual({email:'guest@example.com',code:'123456',link:false});
       return route.fulfill({json:{ok:true}});
     });
     await page.route('**' + destination, route => route.fulfill({contentType:'text/html; charset=utf-8',body:'<h1>Тренд</h1>'}));
-    await page.goto('/login?trend=' + trend + '&startapp=ref_777');
-    await oauth.click();
+    await page.goto('/login?trend=' + trend + '&startapp=ref_777', {waitUntil:'domcontentloaded'});
+    const [request] = await Promise.all([
+      page.waitForRequest(request => new URL(request.url()).pathname === startPath),
+      oauth.click(),
+    ]);
+    expect(new URL(request.url()).searchParams.get('next')).toBe(destination);
     await expect(page.locator('#login-oauth-error')).toBeVisible();
     await expect(oauth).toBeVisible();
     expect(new URL(await oauth.getAttribute('href'), page.url()).searchParams.get('next')).toBe(destination);
