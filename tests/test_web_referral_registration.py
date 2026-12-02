@@ -4,14 +4,18 @@ from __future__ import annotations
 import asyncio
 import json
 from decimal import Decimal
+from pathlib import Path
+from runpy import run_path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from fastapi import HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.api.v1 import web_auth
 from app.core.config import settings
@@ -178,6 +182,38 @@ def test_public_codes_are_bounded_and_conflicting_links_do_not_attribute():
     assert parse_web_referral("refw_invalid") is None
     assert registration_referral(web_auth._target_path(f"https://elsewhere.test/?ref={code}")) is None
     assert registration_referral(f"https://elsewhere.test/mini-app/?ref={code}") is None
+
+
+@pytest.mark.asyncio
+async def test_web_referral_audit_migration_is_backward_compatible_and_guards_downgrade():
+    migration_path = Path(__file__).resolve().parents[1] / "alembic/versions/0050_web_referral_audit.py"
+    migration = run_path(str(migration_path))
+
+    def exercise(sync_session):
+        connection = sync_session.connection()
+        connection.execute(text(
+            "CREATE TEMPORARY TABLE referral_events (visitor_telegram_id BIGINT NOT NULL) ON COMMIT DROP"
+        ))
+        with Operations.context(MigrationContext.configure(connection)):
+            migration["upgrade"]()
+            connection.execute(text("INSERT INTO pg_temp.referral_events VALUES (123), (NULL)"))
+            with pytest.raises(RuntimeError, match="verified web referral audit records"):
+                migration["downgrade"]()
+            assert connection.execute(text(
+                "SELECT COUNT(*) FROM pg_temp.referral_events"
+            )).scalar_one() == 2
+            connection.execute(text(
+                "DELETE FROM pg_temp.referral_events WHERE visitor_telegram_id IS NULL"
+            ))
+            migration["downgrade"]()
+            assert connection.execute(text(
+                "SELECT attnotnull FROM pg_attribute "
+                "WHERE attrelid = 'pg_temp.referral_events'::regclass "
+                "AND attname = 'visitor_telegram_id'"
+            )).scalar_one()
+
+    async with SessionFactory.begin() as session:
+        await session.run_sync(exercise)
 
 
 @pytest.mark.asyncio
