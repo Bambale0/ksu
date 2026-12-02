@@ -165,7 +165,7 @@ async def profile_feed(
     offset: int = Query(default=0, ge=0, le=100_000),
 ) -> dict[str, object]:
     try:
-        author = await FeedService.author_by_referral_code(session, referral_code)
+        author = await FeedService.author_by_profile_key(session, referral_code)
         rows = await FeedService.get_user_feed_generations(
             session, author_user_id=author.id, profile_visible_only=True, limit=limit, offset=offset
         )
@@ -187,7 +187,7 @@ async def profile_feed(
             "telegram_id": author.telegram_id,
             "username": author.username,
             "display_name": author.first_name or author.username or "Пользователь ROXY",
-            "referral_code": str(author.telegram_id),
+            "referral_code": str(author.telegram_id) if author.telegram_id is not None else "",
         },
         "items": cards,
         "limit": limit,
@@ -442,11 +442,10 @@ async def link(
     except (FeedError, FeedNotFoundError) as exc:
         raise _http_error(exc) from exc
     referral_code = str(user.telegram_id) if user.telegram_id is not None else ""
-    value = _direct_mini_app_link(
-        FeedService.post_deep_link(generation.id, referral_code) if referral_code else None
-        if kind == "post"
-        else FeedService.remix_deep_link(generation.id, referral_code) if referral_code else None
-    )
+    value = None
+    if referral_code:
+        build_link = FeedService.post_deep_link if kind == "post" else FeedService.remix_deep_link
+        value = _direct_mini_app_link(build_link(generation.id, referral_code))
     return {"kind": kind, "surface": surface, "link": value}
 
 

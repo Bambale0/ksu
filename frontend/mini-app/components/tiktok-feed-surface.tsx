@@ -821,9 +821,10 @@ export function TikTokFeedSurface() {
         ? Promise.resolve(profiles[authorId])
         : socialRequest<SocialProfile>(`/api/v1/social/profiles/${encodeURIComponent(authorId)}`);
       const referral = card.author_referral_code || card.author?.referral_code || String(card.author?.telegram_id || "");
+      const profileKey = /^\d+$/.test(referral) ? referral : authorId;
       const [profile, works] = await Promise.all([
         profilePromise,
-        referral ? api.profileFeed(referral, 0) : Promise.resolve({ items: [] as FeedCard[] }),
+        api.profileFeed(profileKey, 0),
       ]);
       setProfiles((current) => ({ ...current, [authorId]: profile }));
       setProfileWorks(works.items || []);
