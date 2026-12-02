@@ -250,6 +250,7 @@ class EmailVerify(BaseModel):
 class TelegramVerify(BaseModel):
     telegram_auth: TelegramLoginPayload
     link: bool = False
+    next: str = Field(default="/mini-app/", max_length=1000)
 
 
 @router.get("/config")
@@ -371,7 +372,10 @@ async def telegram_web_login(
     link_user = await current_web_user_id(request) if payload.link else None
     if payload.link and link_user is None:
         raise HTTPException(401, "Сначала войдите в аккаунт для привязки")
-    user = await verified_telegram_identity(session, verified_user=identity, link_user_id=link_user)
+    user = await verified_telegram_identity(
+        session, verified_user=identity, link_user_id=link_user,
+        referral_code=registration_referral(_target_path(payload.next)),
+    )
     await issue_web_session(request, response, user.id)
     return {"ok": True, "user_id": str(user.id), "telegram_connected": True}
 

@@ -106,6 +106,7 @@ async def verified_telegram_identity(
     *,
     verified_user: dict[str, object],
     link_user_id: uuid.UUID | None = None,
+    referral_code: str | None = None,
 ) -> User:
     telegram_id = int(verified_user["id"])
     existing = await UserService.get_by_telegram_id(session, telegram_id)
@@ -137,7 +138,7 @@ async def verified_telegram_identity(
         username=str(verified_user.get("username") or "") or None,
         language_code="ru",
     )
-    user = await UserService.get_or_create(session, tg_user)
+    user = await UserService.get_or_create(session, tg_user, web_referral_code=referral_code)
     await session.commit()
     if not user.is_active:
         raise HTTPException(403, "Account unavailable")

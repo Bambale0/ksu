@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import User
 from app.services.partner_promo_program import PartnerPromoProgramService
 from app.services.referral_antifraud import ReferralAntifraudService
+from app.services.web_referrals import parse_web_referral
 from app.services.wallet import WalletService
 
 
@@ -45,6 +46,7 @@ class UserService:
         telegram_user: TelegramUser,
         *,
         inviter_telegram_id: int | None = None,
+        web_referral_code: str | None = None,
     ) -> User:
         user = await cls.get_by_telegram_id(session, telegram_user.id)
         if user is not None:
@@ -85,9 +87,19 @@ class UserService:
 
         await cls.initialize_registration_wallet(session, user)
 
-        await ReferralAntifraudService.attach_new_user(
-            session,
-            visitor=user,
-            inviter_telegram_id=inviter_telegram_id,
-        )
+        browser_inviter = parse_web_referral(web_referral_code)
+        if inviter_telegram_id is None and browser_inviter is not None:
+            await ReferralAntifraudService.attach_new_user(
+                session,
+                visitor=user,
+                inviter_public_id=browser_inviter.public_id,
+                inviter_telegram_id=browser_inviter.telegram_id,
+                web_registration=True,
+            )
+        else:
+            await ReferralAntifraudService.attach_new_user(
+                session,
+                visitor=user,
+                inviter_telegram_id=inviter_telegram_id,
+            )
         return user

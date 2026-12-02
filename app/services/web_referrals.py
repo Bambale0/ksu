@@ -38,9 +38,22 @@ def parse_web_referral(code: str | None) -> WebReferral | None:
 
 
 def registration_referral(target: str) -> str | None:
-    """Extract one unambiguous code from a caller-validated local route."""
+    """Extract one unambiguous code from a bounded local Mini App route."""
+    if not isinstance(target, str) or len(target) > 1000 or "\\" in target:
+        return None
+    if any(ord(char) < 32 or ord(char) == 127 for char in target):
+        return None
+    try:
+        parsed = urlsplit(target)
+        if parsed.scheme or parsed.netloc or parsed.fragment or not re.fullmatch(
+            r"/mini-app(?:/[a-z-]+)?/?", parsed.path,
+        ):
+            return None
+        pairs = parse_qsl(parsed.query, max_num_fields=40)
+    except ValueError:
+        return None
     codes = set()
-    for key, value in parse_qsl(urlsplit(target).query, max_num_fields=40):
+    for key, value in pairs:
         if key == "ref" and value.isascii() and value.isdecimal():
             value = "ref_" + value
         if key in {"ref", "startapp", "start_payload"} and parse_web_referral(value):

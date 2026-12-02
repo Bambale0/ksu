@@ -229,7 +229,7 @@
           busy = true;
           cancel.disabled = true;
           message("Вход подтверждён. Открываем ROXY…");
-          const claimed = await requestApproval(useWeb ? "/claim-web" : "/claim", {});
+          const claimed = await requestApproval(useWeb ? "/claim-web" : "/claim", useWeb ? {next:destination} : {});
           if (version !== generation) return;
           if (!claimed?.ok) throw new Error("claim failed");
           if (useWeb) {
@@ -310,7 +310,7 @@
     message("Входим в ROXY…");
     try {
       if (useWeb) {
-        await send("/api/v1/web-auth/telegram",{telegram_auth:user,link:linkMode});
+        await send("/api/v1/web-auth/telegram",{telegram_auth:user,link:linkMode,next:destination});
         finishWebLogin();
         return;
       }

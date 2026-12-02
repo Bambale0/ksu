@@ -23,7 +23,7 @@ from app.services.partner_promo_program import PartnerPromoProgramService
 from app.services.referral_antifraud import ReferralAntifraudService
 from app.services.referrals import ReferralService
 from app.services.wallet import WalletService
-from app.services.web_identity import verified_web_identity
+from app.services.web_identity import verified_telegram_identity, verified_web_identity
 from app.services.web_referrals import parse_web_referral, registration_referral, web_referral_code
 
 
@@ -105,6 +105,20 @@ async def test_legacy_web_referral_still_resolves_telegram_inviter():
 
 
 @pytest.mark.asyncio
+async def test_public_web_invite_can_also_use_optional_verified_telegram():
+    async with SessionFactory() as session:
+        inviter = await register(session)
+        telegram_id = 900_000_000_000 + uuid4().int % 10_000_000_000
+        visitor = await verified_telegram_identity(
+            session, verified_user={"id": telegram_id, "first_name": "Web visitor"},
+            referral_code=web_referral_code(inviter.id),
+        )
+        assert inviter.telegram_id is None
+        assert visitor.telegram_id == telegram_id
+        assert (await session.get(ReferralRelation, visitor.id)).inviter_user_id == inviter.id
+
+
+@pytest.mark.asyncio
 async def test_web_caps_do_not_disable_inviter_and_self_ref_is_rejected(monkeypatch):
     monkeypatch.setattr(settings, "referral_antifraud_burst_max", 2)
     monkeypatch.setattr(settings, "referral_antifraud_burst_autoban", True)
@@ -163,6 +177,7 @@ def test_public_codes_are_bounded_and_conflicting_links_do_not_attribute():
     assert parse_web_referral("ref_9223372036854775808") is None
     assert parse_web_referral("refw_invalid") is None
     assert registration_referral(web_auth._target_path(f"https://elsewhere.test/?ref={code}")) is None
+    assert registration_referral(f"https://elsewhere.test/mini-app/?ref={code}") is None
 
 
 @pytest.mark.asyncio
