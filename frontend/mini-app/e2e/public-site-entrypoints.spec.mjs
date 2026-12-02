@@ -288,7 +288,7 @@ for (const provider of ['google', 'yandex']) {
       expect(route.request().postDataJSON()).toEqual({email:'guest@example.com',code:'123456',link:false});
       return route.fulfill({json:{ok:true}});
     });
-    await page.route('**' + destination, route => route.fulfill({contentType:'text/html; charset=utf-8',body:'<h1>Тренд</h1>'}));
+    await page.route('**' + destination, route => route.fulfill({contentType:'text/html; charset=utf-8',body:'<h1>Trend destination</h1>'}));
     await page.goto('/login?trend=' + trend + '&startapp=ref_777', {waitUntil:'domcontentloaded'});
     const [request] = await Promise.all([
       page.waitForRequest(request => new URL(request.url()).pathname === startPath),
@@ -302,7 +302,7 @@ for (const provider of ['google', 'yandex']) {
     await page.getByRole('button',{name:'Получить код'}).click();
     await page.locator('#login-code').fill('123456');
     await page.getByRole('button',{name:'Подтвердить код'}).click();
-    await expect(page.locator('h1')).toHaveText('Тренд');
+    await expect(page.locator('h1')).toHaveText('Trend destination');
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(destination);
   });
 }
