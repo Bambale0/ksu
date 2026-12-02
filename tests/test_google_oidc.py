@@ -7,12 +7,11 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
-from app.api.v1 import web_auth
+from app.services.google_identity import verify_google_id_token
 
 
 @pytest.fixture
-def signed_google_claims(monkeypatch):
-    monkeypatch.setattr(web_auth.settings, "web_auth_google_client_id", "client-id")
+def signed_google_claims():
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     public = json.loads(RSAAlgorithm.to_jwk(key.public_key()))
     public.update(kid="google-test", use="sig")
@@ -29,7 +28,7 @@ def signed_google_claims(monkeypatch):
 
 def test_google_accepts_signed_expected_claims(signed_google_claims):
     sign, jwks = signed_google_claims
-    assert web_auth._verify_google_id_token(sign(), jwks, "nonce-test")["sub"] == "google-user"
+    assert verify_google_id_token(sign(), jwks, "nonce-test", "client-id")["sub"] == "google-user"
 
 
 @pytest.mark.parametrize("changes", [
@@ -40,7 +39,7 @@ def test_google_accepts_signed_expected_claims(signed_google_claims):
 def test_google_rejects_bad_claims(signed_google_claims, changes):
     sign, jwks = signed_google_claims
     with pytest.raises((jwt.PyJWTError, ValueError)):
-        web_auth._verify_google_id_token(sign(**changes), jwks, "nonce-test")
+        verify_google_id_token(sign(**changes), jwks, "nonce-test", "client-id")
 
 
 def test_google_rejects_wrong_key(signed_google_claims):
@@ -49,4 +48,4 @@ def test_google_rejects_wrong_key(signed_google_claims):
     other_public = json.loads(RSAAlgorithm.to_jwk(other_key.public_key()))
     other_public.update(kid="google-test", use="sig")
     with pytest.raises(jwt.PyJWTError):
-        web_auth._verify_google_id_token(sign(), {"keys": [other_public]}, "nonce-test")
+        verify_google_id_token(sign(), {"keys": [other_public]}, "nonce-test", "client-id")

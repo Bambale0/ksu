@@ -1,3 +1,7 @@
+## Active Feature — Google web login (2026-12-02)
+
+- Execution: [Google OIDC login](docs/agents/EXECUTION/google-web-login-20261202.md). PR #688; baseline ecd1dbde524e66954af3052c3db6f8984be591b0. Production activation and real Google login still unverified. No schema migration.
+
 ## Active Fix — direct edit on live trend cards (2026-11-29)
 
 - Baseline main bd88e2d6b63315c00d3ed0d73b0f10e23d019ac5. User asks for left-side "Ред." on actual trend cards to edit hashtags and move templates to folders. Reuse existing acknowledged requestTrendEdit event and full admin editor. Existing PATCH normalizes hashtags and server assign_from_tags routes matching active categories; explicit manual assignments remain authoritative. Public list excludes category-assigned trends. Refresh actual trend list on TREND_UPDATED_EVENT; existing collection admin listener refreshes category previews. Keep current delete and generation entry behavior; no new API, permissions, payment or DB changes.
