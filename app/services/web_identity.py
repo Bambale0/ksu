@@ -28,7 +28,7 @@ async def verified_web_identity(
     An explicit link requires an authenticated session and a fresh, verified
     proof from the provider. Provider collisions fail with 409.
     """
-    if provider not in {"email", "yandex"} or not subject:
+    if provider not in {"email", "yandex", "google"} or not subject:
         raise ValueError("Unknown identity provider")
 
     row = await session.scalar(

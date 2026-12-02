@@ -66,3 +66,20 @@ async def test_email_issuance_uses_runtime_limits(monkeypatch):
     assert exc.value.status_code == 429
     assert redis.eval.await_args.args[-1] == 120
     redis.set.assert_not_awaited()
+
+@pytest.mark.asyncio
+async def test_google_available_only_on_callback_host(monkeypatch):
+    s = web_auth.settings
+    monkeypatch.setattr(s, "public_base_url", "https://studio.example")
+    monkeypatch.setattr(s, "web_auth_google_client_id", "fixture")
+    monkeypatch.setattr(s, "web_auth_google_client_secret", "fixture")
+    monkeypatch.setattr(s, "web_auth_google_redirect_uri", "https://studio.example/api/v1/web-auth/google/callback")
+    for host, expected in [("studio.example", True), ("alias.example", False), ("studio.example.evil", False)]:
+        result = await web_auth.web_auth_config(request_for(host), Response())
+        assert result["providers"]["google"] is expected
+    for link in (False, True):
+        with pytest.raises(HTTPException) as exc:
+            await web_auth.google_start(request_for("alias.example"), link=link, next="/mini-app/")
+        assert exc.value.status_code == 403
+
+

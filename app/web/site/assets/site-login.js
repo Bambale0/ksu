@@ -54,6 +54,7 @@
   const hint = document.getElementById("login-target");
   const extra = document.getElementById("login-extra");
   const yandex = document.getElementById("login-yandex");
+  const google = document.getElementById("login-google");
   const emailForm = document.getElementById("login-email-form");
   const codeForm = document.getElementById("login-code-form");
   const emailInput = document.getElementById("login-email");
@@ -305,6 +306,7 @@
     widget.replaceChildren();
     extra.hidden = true;
     yandex.hidden = true;
+    google.hidden = true;
     emailForm.hidden = true;
     codeForm.hidden = true;
     link.hidden = true;
@@ -333,8 +335,12 @@
         yandex.href = "/api/v1/web-auth/yandex/start?" + new URLSearchParams({next:destination,...(linkMode?{link:"true"}:{})});
         yandex.hidden = false;
       }
+      if (providers.google) {
+        google.href = "/api/v1/web-auth/google/start?" + new URLSearchParams({next:destination,...(linkMode?{link:"true"}:{})});
+        google.hidden = false;
+      }
       if (providers.email) emailForm.hidden = false;
-      extra.hidden = !providers.email && !providers.yandex;
+      extra.hidden = !providers.email && !providers.yandex && !providers.google;
       if (!providers.telegram) {
         message(extra.hidden ? "Способы входа пока недоступны." : "Выбери доступный способ входа.",extra.hidden);
         return;
