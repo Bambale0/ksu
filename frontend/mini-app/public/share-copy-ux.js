@@ -166,8 +166,10 @@
   const shareTitle = (targetLink) => {
     try {
       const url = new URL(String(targetLink || ""), window.location.href);
-      const payload = String(url.searchParams.get("startapp") || "").trim();
-      if (/^trend_[0-9a-f-]{36}$/i.test(payload)) return "Поделиться трендом";
+      const payload = (url.searchParams.get("startapp") || url.searchParams.get("start") || "").trim();
+      if (url.pathname === "/mini-app/trend/" || /^trend_[0-9a-f-]{36}(?:_ref_\d+)?$/i.test(payload)) {
+        return "Поделиться трендом";
+      }
     } catch {}
     return "Поделиться работой";
   };
@@ -242,6 +244,7 @@
     try {
       const url = new URL(String(rawUrl || ""), window.location.href);
       const host = url.hostname.toLowerCase();
+      if (url.protocol !== "https:" || url.username || url.password) return null;
       if (host !== "t.me" && host !== "telegram.me") return null;
       if (url.pathname.replace(/\/$/, "") !== "/share/url") return null;
       const targetLink = String(url.searchParams.get("url") || "").trim();
@@ -259,6 +262,13 @@
     } catch {
       return null;
     }
+  };
+
+  window.__ROXY_OPEN_WEB_SHARE__ = (rawUrl) => {
+    const share = parseTelegramShare(rawUrl);
+    if (!share) return false;
+    showSheet(share.targetLink, () => window.open(share.shareUrl, "_blank", "noopener,noreferrer"));
+    return true;
   };
 
   const install = () => {

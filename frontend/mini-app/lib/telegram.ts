@@ -46,6 +46,7 @@ declare global {
     Telegram?: { WebApp?: TelegramWebApp };
     __ROXY_INITIAL_LAUNCH__?: { hash?: string; search?: string };
     __ROXY_WEB_SESSION_AUTHENTICATED__?: boolean;
+    __ROXY_OPEN_WEB_SHARE__?: (url: string) => boolean;
   }
 }
 

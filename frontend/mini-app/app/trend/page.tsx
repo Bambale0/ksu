@@ -759,7 +759,7 @@ function TrendWorkflowRunner({
     <div className={styles.workflow}>
       <button className={styles.workflowShare} type="button" disabled={sharing} onClick={onShare}>
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="m7 8 5-5 5 5" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
-        {sharing ? "Открываю Telegram…" : "Поделиться"}
+        {sharing ? "Готовлю ссылку…" : "Поделиться"}
       </button>
       <nav className={styles.workflowOverview} aria-label="Этапы сценария">
         <button className={styles.workflowStageCard} type="button" aria-label="Шаг 1. Подготовить фото" onClick={focusPhoto}>
@@ -1059,6 +1059,13 @@ export default function TrendPage() {
     haptic("light");
     try {
       const result = await api.shareTrend(id);
+      if (result.channel === "web") {
+        if (window.__ROXY_OPEN_WEB_SHARE__?.(result.share_url)) return;
+        const copied = await copyToClipboard(result.copy_link || result.link);
+        if (!copied) throw new Error("Не удалось скопировать ссылку тренда");
+        notify("success");
+        return;
+      }
       openTelegramShare(result.share_url);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось поделиться трендом");
@@ -1290,7 +1297,7 @@ export default function TrendPage() {
               {running ? "Запускаю…" : adminFree ? "Сгенерировать бесплатно" : `Сгенерировать · ${money(displayedCost)} ROX`}
             </button>
             <button className="secondary wide" type="button" disabled={sharing} onClick={() => void share()}>
-              {sharing ? "Открываю Telegram…" : "Поделиться трендом"}
+              {sharing ? "Готовлю ссылку…" : "Поделиться трендом"}
             </button>
             <button className="secondary wide" type="button" disabled={copying} onClick={() => void copyLink()}>
               {copying ? "Копирую…" : "Скопировать ссылку тренда"}

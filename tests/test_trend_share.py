@@ -56,6 +56,49 @@ async def test_share_trend_returns_native_telegram_share_payload_with_sharer_ref
 
 
 @pytest.mark.asyncio
+async def test_share_trend_works_for_web_only_account_without_telegram(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trend_id = uuid.UUID("12345678-1234-4234-8234-123456789abc")
+    session = AsyncMock()
+    get_public = AsyncMock(return_value={"title": "Плёночный портрет"})
+    monkeypatch.setattr(TrendService, "get_public", get_public)
+    monkeypatch.setattr(settings, "public_base_url", "https://roxyaistudio.online/")
+    monkeypatch.setattr(settings, "bot_username", "")
+
+    result = await share_trend(trend_id, SimpleNamespace(telegram_id=None), session)
+
+    expected_link = f"https://roxyaistudio.online/mini-app/trend/?id={trend_id}"
+    assert result["id"] == str(trend_id)
+    assert result["link"] == result["copy_link"] == expected_link
+    assert result["channel"] == "web"
+    assert parse_qs(urlparse(result["share_url"]).query)["url"] == [expected_link]
+    get_public.assert_awaited_once_with(session, trend_id=trend_id)
+
+
+@pytest.mark.asyncio
+async def test_web_share_requires_configured_https_origin(monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi import HTTPException
+
+    monkeypatch.setattr(TrendService, "get_public", AsyncMock(return_value={"title": "Тренд"}))
+    monkeypatch.setattr(settings, "public_base_url", "http://localhost:8000")
+    with pytest.raises(HTTPException) as failure:
+        await share_trend(uuid.uuid4(), SimpleNamespace(telegram_id=None), AsyncMock())
+    assert failure.value.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_unavailable_trend_cannot_be_shared_from_web(monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi import HTTPException
+
+    monkeypatch.setattr(TrendService, "get_public", AsyncMock(side_effect=LookupError("Trend not found")))
+    monkeypatch.setattr(settings, "public_base_url", "https://roxyaistudio.online")
+    with pytest.raises(HTTPException) as failure:
+        await share_trend(uuid.uuid4(), SimpleNamespace(telegram_id=None), AsyncMock())
+    assert failure.value.status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_share_trend_requires_bot_username(monkeypatch: pytest.MonkeyPatch) -> None:
     from fastapi import HTTPException
 

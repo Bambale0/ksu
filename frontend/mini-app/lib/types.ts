@@ -350,6 +350,7 @@ export type TrendItem = {
 
 export type TrendShare = {
   id: string;
+  channel?: "telegram" | "web";
   link: string;
   copy_link: string;
   share_text: string;

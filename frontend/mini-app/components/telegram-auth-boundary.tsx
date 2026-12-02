@@ -52,8 +52,9 @@ const BROWSER_RESUME_KEY = "__roxy_browser_resume_v1";
 
 function CanonicalLoginRedirect() {
   useEffect(() => {
+    const current = new URL(window.location.href);
+    let login = "/login?resume=1";
     try {
-      const current = new URL(window.location.href);
       // Keep the intended app route in this tab, never copy Telegram launch
       // credentials or private repeat tokens into the public login URL.
       const params = new URLSearchParams();
@@ -71,9 +72,13 @@ function CanonicalLoginRedirect() {
       const query = params.toString();
       window.sessionStorage.setItem(BROWSER_RESUME_KEY, current.pathname + (query ? "?" + query : ""));
     } catch {
-      // Storage-disabled browsers can still access the canonical login.
+      // A shared trend's public ID can survive sign-in without tab storage.
+      const id = current.searchParams.get("id") || "";
+      if (current.pathname === "/mini-app/trend/" && /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)) {
+        login = "/login?" + new URLSearchParams({ trend: id });
+      }
     }
-    window.location.replace("/login?resume=1");
+    window.location.replace(login);
   }, []);
   return <RoxyLoadingVideo message="Открываю безопасный вход…" />;
 }
