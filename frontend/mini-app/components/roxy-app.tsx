@@ -1,6 +1,6 @@
 "use client";
 
-import { RoxyLoadingVideo } from "./roxy-loading-video";
+import { RoxyLoadingVideo, useMinimumSplashElapsed } from "./roxy-loading-video";
 import { KlingReferenceFields } from "./kling-reference-fields";
 
 import { assertUploadFileType } from "@/lib/upload-file-types";
@@ -237,6 +237,7 @@ function validateDraft(model: GenerationModel, draft: Draft): string[] {
 
 export function RoxyApp() {
   const [booting, setBooting] = useState(true);
+  const minimumSplashElapsed = useMinimumSplashElapsed();
   const [route, setRoute] = useState<Route>("home");
   const [me, setMe] = useState<Me | null>(null);
   const [models, setModels] = useState<GenerationModel[]>([]);
@@ -366,7 +367,7 @@ export function RoxyApp() {
     return () => tg.BackButton?.offClick?.(back);
   }, [navigate, preview, route, walletOpen]);
 
-  if (booting) return <Splash />;
+  if (booting || !minimumSplashElapsed) return <Splash />;
 
   const tgUser = telegram()?.initDataUnsafe?.user;
   const avatar = tgUser?.photo_url || "";
