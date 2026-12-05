@@ -52,7 +52,7 @@ export function RoxyLoadingVideo({ message = "Студия творчества"
     }
 
     // Safari/Telegram WebView may block autoplay (including low-power mode).
-    // Show the static ROXY mark instead of waiting for a playback callback.
+    // Keep the approved winter poster instead of waiting for playback.
     const start = video.play();
     if (start && typeof start.catch === "function") {
       void start.catch(() => setFallback(true));
@@ -66,7 +66,10 @@ export function RoxyLoadingVideo({ message = "Студия творчества"
       role="status"
       aria-label="ROXY загружается"
     >
-      <span className="splash-video-fallback-mark" aria-hidden="true"><span>RX</span></span>
+      <picture className="splash-video-poster" aria-hidden="true">
+        <source media={MOBILE_MEDIA} srcSet="/mini-app/loading/roxy-winter-poster-mobile-9x16.svg" />
+        <img src="/mini-app/loading/roxy-winter-poster-web-16x9.svg" alt="" fetchPriority="high" />
+      </picture>
       <video
         ref={videoRef}
         className="splash-video-media"
@@ -76,7 +79,7 @@ export function RoxyLoadingVideo({ message = "Студия творчества"
         loop
         preload="auto"
         aria-hidden="true"
-        onLoadedData={() => setPlaying(true)}
+        onLoadedData={() => { if (!videoRef.current?.paused) setPlaying(true); }}
         onPlaying={() => setPlaying(true)}
         onError={() => setFallback(true)}
       >
