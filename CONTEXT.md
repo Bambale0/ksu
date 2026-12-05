@@ -1,3 +1,10 @@
+## Active Feature — ROXY winter interface (2026-12-05)
+
+- Baseline 40cec1d82faf546d4ae27658230a8f7e7a3c4c24 (#692, deployed and exact SHA verified). Extend the approved winter splash into the shared React Mini App/browser app. Existing globals.css owns tokens and shell; catalog feature hub and live trends own their card styles. Keep route layout, media framing, safe areas, readiness and all business logic untouched. Independent marketing landing/admin remain outside scope.
+- Visual acceptance: layered violet/icy-blue ROXY palette; embossed frame surfaces, crystal create button; subtle snowfall behind content, compact garland along header edge, no overlapping media/controls. No extra network fetch or animation loop in JS; CSS-only decoration, pointer-events none, reduced-motion static. Keep 44px targets, mobile/desktop navigation, focus and disabled/error colors.
+- Plan: document and add focused Playwright regression, then update existing stylesheet/tokens and component-owned styles; exact-head CI/review, protected deploy, release SHA + mobile/desktop smoke. No schema/API/provider/authorization/payment/admin changes, so related verification categories N/A; no runtime configuration or telemetry changes; static artwork only. Revert PR for rollback. Visual screenshots and device verification remain pending.
+- Read AGENTS.md (previous turn), design system, existing responsive and component CSS; local .agents/SKILLS_INDEX.md unavailable in GitHub; primary Bambale0/skills README (task-specific path unavailable); claw frontend-qa, wondelai refactoring-ui, dev-agents-pack frontend instructions, agentskills README (no app-specific guidance), anthropics frontend-design. 
+
 ## Active Feature — ROXY winter splash (2026-12-05)
 
 - Baseline 6a7685f3b51746992835a4507f1fe3f516320c23. Existing shared RoxyLoadingVideo already provides responsive MP4/WebM, reduced-motion and non-blocking readiness. Replace only approved seasonal media, cache-bust URLs and preserve full greeting with contain.
