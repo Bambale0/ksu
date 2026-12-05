@@ -103,3 +103,54 @@ test('native phone splash animates immediately while the media is buffering', as
   resolveMe();
   await expect(splash).toHaveCount(0);
 });
+
+
+test('winter startup holds for seven seconds even when data is ready and video fails', async ({ page }) => {
+  await installTelegram(page);
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.reject(new Error('autoplay blocked'));
+  });
+  await page.route('**/api/v1/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const body = path === '/api/v1/me'
+      ? { telegram_id: 777, first_name: 'QA', balance_rox: '100' }
+      : path === '/api/v1/generations/models' ? { models: [], families: [] }
+      : path === '/api/v1/onboarding' ? { enabled: false, completed: true }
+      : { items: [] };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto('/mini-app/?__roxy_e2e_splash=1', { waitUntil: 'domcontentloaded' });
+  const splash = page.locator('.splash-video');
+  await expect(splash).toBeVisible();
+  await expect(splash).toHaveClass(/splash-video-fallback/);
+  const started = Date.now();
+  await expect(splash).toHaveCount(0, { timeout: 12_000 });
+  await expect(page.locator('.roxy-app')).toBeVisible();
+  // Allow the small gap between initial mount and first Playwright observation.
+  expect(Date.now() - started).toBeGreaterThanOrEqual(6000);
+  await page.locator('.bottom-nav button[data-roxy-customer-route="create"]').click();
+  await expect(splash).toHaveCount(0);
+});
+
+test('winter startup still waits for slow app data after the minimum duration', async ({ page }) => {
+  await installTelegram(page);
+  let releaseMe;
+  const gate = new Promise(resolve => { releaseMe = resolve; });
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/v1/me') await gate;
+    const body = path === '/api/v1/me'
+      ? { telegram_id: 777, first_name: 'QA', balance_rox: '100' }
+      : path === '/api/v1/generations/models' ? { models: [], families: [] }
+      : path === '/api/v1/onboarding' ? { enabled: false, completed: true }
+      : { items: [] };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto('/mini-app/?__roxy_e2e_splash=1', { waitUntil: 'domcontentloaded' });
+  const splash = page.locator('.splash-video');
+  await expect(splash).toBeVisible();
+  await page.waitForTimeout(7300);
+  await expect(splash).toBeVisible();
+  releaseMe();
+  await expect(splash).toHaveCount(0);
+});
