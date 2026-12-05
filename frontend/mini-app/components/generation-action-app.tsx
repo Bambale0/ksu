@@ -23,6 +23,7 @@ import {
 import type { UiField, UiSchema } from "@/lib/types";
 import { Icon } from "./icons";
 import { RoxySocialApp } from "./roxy-social-app";
+import { RoxyLoadingVideo } from "./roxy-loading-video";
 
 type ActionRoute = { generationId: string; action: string; actionContextId?: string };
 type SharePayload = {
@@ -197,7 +198,7 @@ export function GenerationActionGate() {
     return () => window.removeEventListener("popstate", sync);
   }, []);
 
-  if (!ready) return <div className="splash" role="status"><strong>ROXY</strong><small>Загружаю действие…</small></div>;
+  if (!ready) return <RoxyLoadingVideo message="Загружаю действие…" />;
   if (!route) return <RoxySocialApp />;
   return <GenerationActionApp generationId={route.generationId} action={route.action} actionContextId={route.actionContextId} />;
 }
@@ -384,7 +385,7 @@ function GenerationActionApp({ generationId, action, actionContextId }: { genera
     } finally { setSubmitting(false); }
   };
 
-  if (loading) return <div className="splash" role="status"><strong>ROXY</strong><small>Готовлю действие…</small></div>;
+  if (loading) return <RoxyLoadingVideo message="Готовлю действие…" />;
   if (!context) return <ActionError error={error || "Действие недоступно"} generationId={generationId} />;
 
   const mediaType = resultMediaType(context);
