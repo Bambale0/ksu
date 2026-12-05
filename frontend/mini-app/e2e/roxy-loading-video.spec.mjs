@@ -44,10 +44,10 @@ test('loading video selects responsive codecs and disappears as soon as app data
     type: item.getAttribute('type'),
   })));
   expect(sources).toEqual([
-    { src: '/mini-app/loading/roxy-loading-mobile-9x16.mp4', media: '(max-width: 767px) and (orientation: portrait)', type: 'video/mp4' },
-    { src: '/mini-app/loading/roxy-loading-mobile-9x16.webm', media: '(max-width: 767px) and (orientation: portrait)', type: 'video/webm' },
-    { src: '/mini-app/loading/roxy-loading-web-16x9.webm', media: null, type: 'video/webm' },
-    { src: '/mini-app/loading/roxy-loading-web-16x9.mp4', media: null, type: 'video/mp4' },
+    { src: '/mini-app/loading/roxy-loading-mobile-9x16.mp4?v=winter-2026', media: '(max-width: 767px) and (orientation: portrait)', type: 'video/mp4' },
+    { src: '/mini-app/loading/roxy-loading-mobile-9x16.webm?v=winter-2026', media: '(max-width: 767px) and (orientation: portrait)', type: 'video/webm' },
+    { src: '/mini-app/loading/roxy-loading-web-16x9.webm?v=winter-2026', media: null, type: 'video/webm' },
+    { src: '/mini-app/loading/roxy-loading-web-16x9.mp4?v=winter-2026', media: null, type: 'video/mp4' },
   ]);
 
   releaseMe();

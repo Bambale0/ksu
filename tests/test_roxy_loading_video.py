@@ -27,3 +27,9 @@ def test_loading_videos_are_bundled_with_correct_formats():
         else:
             with video.open("rb") as media:
                 assert media.read(12)[4:8] == b"ftyp"
+
+def test_winter_splash_preserves_art_and_refreshes_cached_assets():
+    loader = (BASE / 'components' / 'roxy-loading-video.tsx').read_text()
+    css = (BASE / 'app' / 'loader.css').read_text()
+    assert loader.count('?v=winter-2026') == 4
+    assert 'object-fit: contain;' in css.split('.splash-video-media {', 1)[1].split('}', 1)[0]
