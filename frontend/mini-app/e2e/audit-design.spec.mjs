@@ -146,3 +146,40 @@ test('partner transfer fields keep the product form styling and editable focus',
   await expect(recipient).toBeFocused();
   await expect(transfer.getByRole('button', { name: 'Перевести ROX', exact: true })).toBeDisabled();
 });
+
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`winter menu retains six routes at ${viewport.width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockDesign(page);
+    await openDesign(page, 'home');
+    const nav = page.locator('.bottom-nav');
+    await expect(nav.locator('button')).toHaveCount(6);
+    for (const [destination, route, selector] of [
+      ['catalog', 'home', '#roxy-catalog-feature-hub'],
+      ['create', 'create', '.create-screen'],
+      ['ai-chat', 'ai-chat', '.ai-chat-screen'],
+      ['partners', 'partners', '[data-partner-rox-transfer]'],
+      ['profile', 'profile', '.profile-screen'],
+      ['feed', 'feed', '.tiktok-feed-surface'],
+    ]) {
+      const button = nav.locator(`[data-roxy-customer-route="${destination}"]`);
+      await expect(button).toBeVisible();
+      await button.click();
+      await expect(page).toHaveURL(new RegExp(`[?&]route=${route}(?:&|$)`));
+      await expect(button).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator(selector).first()).toBeVisible();
+      const bounds = await nav.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, width: innerWidth };
+      });
+      expect(bounds.left).toBeGreaterThanOrEqual(-1);
+      expect(bounds.right).toBeLessThanOrEqual(bounds.width + 1);
+      await testInfo.attach(`winter-${viewport.width}-${destination}`, {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      });
+    }
+  });
+}
