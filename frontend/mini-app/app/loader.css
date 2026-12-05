@@ -13,7 +13,16 @@
   isolation: isolate;
   background: #050409;
 }
-.splash-video-media,
+.splash-video-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  pointer-events: none;
+  opacity: 0;
+}
 .splash-video-poster,
 .splash-video-poster img {
   position: absolute;
@@ -25,7 +34,6 @@
   pointer-events: none;
 }
 .splash-video-poster { display: block; }
-.splash-video-media { opacity: 0; }
 .splash-video-playing .splash-video-media { opacity: 1; }
 .splash-video-playing .splash-video-poster { visibility: hidden; }
 .splash-video-fallback .splash-video-media { display: none; }
