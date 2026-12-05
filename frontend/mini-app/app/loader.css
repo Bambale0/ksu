@@ -180,7 +180,7 @@
 }
 
 
-/* Responsive six-second boot media; readiness remains controlled by app state. */
+/* Responsive looping boot media; app readiness and minimum display time are independent. */
 .splash.splash-video {
   position: fixed;
   inset: 0;
@@ -244,9 +244,9 @@
 @media (prefers-reduced-motion: reduce) {
   .splash-video-media { display: none; }
 }
-/* Native Telegram paints the splash before a six-second video can decode.
+/* Native Telegram paints the splash before the video can decode.
    Animate the real brand mark immediately, then reveal the first decoded frame.
-   The app removes the splash as soon as its own boot request has settled. */
+   The app removes the splash when both boot readiness and the minimum display time have elapsed. */
 .splash-video-fallback-mark {
   transform-origin: center;
   transition: opacity .18s ease;
