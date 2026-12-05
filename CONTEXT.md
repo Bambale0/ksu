@@ -1,3 +1,8 @@
+## Active Feature — seven-second ROXY startup (2026-12-05)
+
+- Extend winter interface PR #693: minimum 7000 ms on successful canonical app startup, measured from first shared video mount across auth and app boot, without waiting on video playback. Slow data still controls readiness; no artificial delay for login redirects or internal navigation after boot. Retain the five-second looping media, fallback and reduced motion.
+- Keep production duration constant. Existing E2E-only build mode skips cosmetic hold for unrelated tests to preserve CI timing; focused timing regression explicitly exercises the real 7000 ms policy, including late data and autoplay fallback. Production builds cannot activate the E2E override. No API/authentication logic, schema, billing, provider, admin or migration changes. Exact-head CI/review and production smoke pending.
+
 ## Active Feature — ROXY winter interface (2026-12-05)
 
 - Baseline 40cec1d82faf546d4ae27658230a8f7e7a3c4c24 (#692, deployed and exact SHA verified). Extend the approved winter splash into the shared React Mini App/browser app. Existing globals.css owns tokens and shell; catalog feature hub and live trends own their card styles. Keep route layout, media framing, safe areas, readiness and all business logic untouched. Independent marketing landing/admin remain outside scope.
