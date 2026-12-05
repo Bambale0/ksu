@@ -118,11 +118,15 @@ def test_catalog_is_not_replaced_by_a_second_feed_overlay() -> None:
 def test_first_frame_is_new_react_splash_and_legacy_home_is_absent() -> None:
     app = _read(FRONTEND / "components" / "roxy-app.tsx")
     css = _read(FRONTEND / "app" / "globals.css")
-    assert "if (booting) return <Splash />" in app
+    for source in (app, _read(FRONTEND / "components" / "roxy-social-app.tsx")):
+        assert "if (booting || !minimumSplashElapsed) return <Splash />" in source
+        assert "useMinimumSplashElapsed()" in source
     assert "return <RoxyLoadingVideo />" in app
     # The splash is shared by the customer and auth boundaries. Inspect the
     # actual rendered component rather than an obsolete inline class in roxy-app.
     loader = _read(FRONTEND / "components" / "roxy-loading-video.tsx")
+    assert "MINIMUM_SPLASH_MS = 7000" in loader
+    assert "startupDeadline()" in loader
     assert "splash splash-video" in loader
     assert 'role="status"' in loader
     assert "autoPlay" in loader and "muted" in loader and "playsInline" in loader

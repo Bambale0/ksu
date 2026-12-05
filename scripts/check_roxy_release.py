@@ -119,12 +119,19 @@ def validate() -> list[str]:
         "Профиль",
         "Работы",
         "Публикации",
-        "if (booting) return <Splash />",
+        "if (booting || !minimumSplashElapsed) return <Splash />",
+        "useMinimumSplashElapsed()",
         "visibleFields(selected, draft)",
         "normalizeAspectRatioFields(model.ui_schema)",
     ):
         if token not in app:
             errors.append(f"react-app:{token}")
+    social = read("components/roxy-social-app.tsx")
+    loader = read("components/roxy-loading-video.tsx")
+    if "if (booting || !minimumSplashElapsed) return <Splash />" not in social or "useMinimumSplashElapsed()" not in social:
+        errors.append("social-app:startup-gate")
+    if "MINIMUM_SPLASH_MS = 7000" not in loader or "startupDeadline()" not in loader:
+        errors.append("splash:minimum-duration")
     if "schema?.fields || []" not in read("lib/aspect-ratio.ts"):
         errors.append("react-app:backend-schema-fields")
     if "Лента" in app:

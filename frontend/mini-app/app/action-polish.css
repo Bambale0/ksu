@@ -30,7 +30,7 @@
 
 :where(.roxy-app, .generation-action-app, .publish-success) .primary {
   border: 1px solid rgba(255, 255, 255, .12);
-  background: linear-gradient(105deg, #8655ff 0%, #b951f0 48%, #f254a7 100%);
+  background: linear-gradient(155deg, rgba(223,205,255,.16), transparent 40%), linear-gradient(105deg, #7548dc, #9b42c9 48%, #c73a85);
   color: #fff;
   box-shadow:
     0 12px 28px rgba(178, 78, 255, .22),
@@ -47,10 +47,8 @@
 
 :where(.roxy-app, .generation-action-app, .publish-success) .secondary,
 :where(.roxy-app, .generation-action-app, .publish-success) :where(button.ghost.wide, .publish-success-actions .ghost) {
-  border: 1px solid rgba(165, 91, 255, .46);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .014)),
-    rgba(10, 9, 16, .76);
+  border: 1px solid var(--winter-frame);
+  background: var(--winter-surface);
   color: rgba(255, 255, 255, .92);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .045),

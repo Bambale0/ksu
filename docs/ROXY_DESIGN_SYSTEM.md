@@ -65,6 +65,8 @@ Canonical tokens live in `frontend/mini-app/app/globals.css`.
 | Success | `#72DBA2` |
 | Danger | `#FF8298` |
 
+Winter 2026 presentation extends the canonical palette with icy violet surfaces and a CSS-only background snow layer and header garland. Decorative layers never intercept input or cover feed media; reduced motion disables snowfall. The seasonal startup retains the shared splash for at least 7000 ms on successful app launches, while data readiness and authentication redirects remain independent. The independent public landing and admin are unchanged.
+
 The design is dark-first. Violet is the main action language, pink is a brand accent. The separate unauthenticated film-mosaic landing uses chrome-lilac art while the Telegram Mini App retains its tested native chrome. Gold and Telegram blue are not part of customer chrome.
 
 ## Public website / Mini App separation

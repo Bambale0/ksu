@@ -55,7 +55,7 @@ test('loading video selects responsive codecs and disappears as soon as app data
   await expect(page.locator('.roxy-app')).toBeVisible();
 });
 
-test('media autoplay failure leaves a branded non-blocking fallback', async ({ page }) => {
+test('media autoplay failure uses the approved winter poster', async ({ page }) => {
   await installTelegram(page);
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.reject(new Error('autoplay blocked'));
@@ -63,9 +63,9 @@ test('media autoplay failure leaves a branded non-blocking fallback', async ({ p
   await page.route('**/api/v1/me', async () => new Promise(() => {}));
   await page.goto('/mini-app/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.splash-video.splash-video-fallback')).toBeVisible();
-  await expect(page.locator('.splash-video-fallback-mark')).toBeVisible();
+  await expect(page.locator('.splash-video-poster img')).toBeVisible();
 });
-test('native phone splash animates immediately while the media is buffering', async ({ page }) => {
+test('native phone shows winter poster immediately while the media is buffering', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installTelegram(page);
   let resolveMe;
@@ -82,24 +82,92 @@ test('native phone splash animates immediately while the media is buffering', as
     status: 200, contentType: 'application/json',
     body: '{"enabled":true,"completed":false,"version":"qa"}',
   }));
-  await page.route('**/mini-app/loading/*', (route) => route.abort());
+  await page.route(/\/mini-app\/loading\/.*\.(mp4|webm)(\?.*)?$/, (route) => route.abort());
   await page.route('**/api/v1/generations/models', (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: '{"models":[],"families":[]}',
   }));
   await page.goto('/mini-app/', { waitUntil: 'domcontentloaded' });
   const splash = page.locator('.splash-video');
   await expect(splash).toBeVisible();
-  await expect(splash.locator('.splash-video-fallback-mark')).toBeVisible();
+  await expect(splash.locator('.splash-video-poster img')).toBeVisible();
   const onboardingOverlay = page.locator('.onboarding-overlay.roxy-onboarding-v2');
   await expect(onboardingOverlay).toBeVisible();
   const splashLayer = await splash.evaluate((node) => Number(getComputedStyle(node).zIndex));
   const onboardingLayer = await onboardingOverlay.evaluate((node) => Number(getComputedStyle(node).zIndex));
   expect(splashLayer).toBeGreaterThan(onboardingLayer);
 
-  await expect.poll(async () => splash.locator('.splash-video-fallback-mark').evaluate(
-    (element) => getComputedStyle(element).animationName,
-  )).toContain('roxy-boot-pulse');
+  await expect.poll(() => splash.locator('.splash-video-poster img').evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
+  expect(await splash.locator('.splash-video-poster img').evaluate((element) => element.currentSrc)).toContain('roxy-winter-poster-mobile-9x16.svg');
+  await expect(page.locator('.splash-video-fallback-mark, .splash-orbit, .splash-progress, .splash:not(.splash-video)[role="status"]')).toHaveCount(0);
   expect(await splash.locator('video').locator('source').first().getAttribute('type')).toBe('video/mp4');
   resolveMe();
   await expect(splash).toHaveCount(0);
 });
+
+
+test('winter startup holds for seven seconds even when data is ready and video fails', async ({ page }) => {
+  await installTelegram(page);
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.reject(new Error('autoplay blocked'));
+  });
+  await page.route('**/api/v1/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const body = path === '/api/v1/me'
+      ? { telegram_id: 777, first_name: 'QA', balance_rox: '100' }
+      : path === '/api/v1/generations/models' ? { models: [], families: [] }
+      : path === '/api/v1/onboarding' ? { enabled: false, completed: true }
+      : { items: [] };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto('/mini-app/?__roxy_e2e_splash=1', { waitUntil: 'domcontentloaded' });
+  const splash = page.locator('.splash-video');
+  await expect(splash).toBeVisible();
+  await expect(splash).toHaveClass(/splash-video-fallback/);
+  const started = Date.now();
+  await expect(splash).toHaveCount(0, { timeout: 12_000 });
+  await expect(page.locator('.roxy-app')).toBeVisible();
+  // Allow the small gap between initial mount and first Playwright observation.
+  expect(Date.now() - started).toBeGreaterThanOrEqual(6000);
+  await page.locator('.bottom-nav button[data-roxy-customer-route="create"]').click();
+  await expect(splash).toHaveCount(0);
+});
+
+test('winter startup still waits for slow app data after the minimum duration', async ({ page }) => {
+  await installTelegram(page);
+  let releaseMe;
+  const gate = new Promise(resolve => { releaseMe = resolve; });
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/v1/me') await gate;
+    const body = path === '/api/v1/me'
+      ? { telegram_id: 777, first_name: 'QA', balance_rox: '100' }
+      : path === '/api/v1/generations/models' ? { models: [], families: [] }
+      : path === '/api/v1/onboarding' ? { enabled: false, completed: true }
+      : { items: [] };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto('/mini-app/?__roxy_e2e_splash=1', { waitUntil: 'domcontentloaded' });
+  const splash = page.locator('.splash-video');
+  await expect(splash).toBeVisible();
+  await page.waitForTimeout(7300);
+  await expect(splash).toBeVisible();
+  releaseMe();
+  await expect(splash).toHaveCount(0);
+});
+
+for (const [width, height, poster] of [[390, 844, 'mobile-9x16'], [1440, 900, 'web-16x9']]) {
+  test(`reduced-motion uses only winter artwork at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await installTelegram(page);
+    await page.route('**/api/v1/me', async () => new Promise(() => {}));
+    await page.goto('/mini-app/', { waitUntil: 'domcontentloaded' });
+    const splash = page.locator('.splash-video');
+    await expect(splash).toHaveClass(/splash-video-fallback/);
+    const image = splash.locator('.splash-video-poster img');
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth > 0)).toBe(true);
+    expect(await image.evaluate(node => node.currentSrc)).toContain(`roxy-winter-poster-${poster}.svg`);
+    await expect(page.locator('.splash-video-fallback-mark, .splash-orbit, .splash-progress')).toHaveCount(0);
+  });
+}
