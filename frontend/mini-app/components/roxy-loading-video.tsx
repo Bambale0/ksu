@@ -3,6 +3,33 @@
 import { useEffect, useRef, useState } from "react";
 
 const MOBILE_MEDIA = "(max-width: 767px) and (orientation: portrait)";
+const MINIMUM_SPLASH_MS = 7000;
+let bootDeadline: number | undefined;
+
+// The first video owns the clock for this document; auth and app boot share it.
+function startupDeadline(): number {
+  if (bootDeadline === undefined) {
+    // Only the existing isolated E2E build may omit the cosmetic hold.
+    const shortTest = process.env.NEXT_PUBLIC_ROXY_E2E === "1"
+      && new URLSearchParams(window.location.search).get("__roxy_e2e_splash") !== "1";
+    bootDeadline = performance.now() + (shortTest ? 0 : MINIMUM_SPLASH_MS);
+  }
+  return bootDeadline;
+}
+
+export function useMinimumSplashElapsed(): boolean {
+  const [elapsed, setElapsed] = useState(false);
+  useEffect(() => {
+    const remaining = Math.max(0, startupDeadline() - performance.now());
+    if (remaining === 0) {
+      setElapsed(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setElapsed(true), remaining);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return elapsed;
+}
 
 /**
  * Cosmetic boot screen. App readiness is owned by the calling boundary, NOT by
@@ -14,6 +41,7 @@ export function RoxyLoadingVideo({ message = "Студия творчества"
   const [fallback, setFallback] = useState(false);
 
   useEffect(() => {
+    startupDeadline();
     const video = videoRef.current;
     if (!video) return;
 
