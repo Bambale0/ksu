@@ -129,9 +129,9 @@ const STYLE = `
     align-items: center;
     gap: 6px;
     padding: 4px;
-    border: 1px solid rgba(255,255,255,.13);
+    border: 1px solid var(--winter-frame);
     border-radius: 999px;
-    background: rgba(8,8,12,.54);
+    background: rgba(28,20,45,.92);
     backdrop-filter: blur(18px) saturate(140%);
     box-shadow: 0 8px 28px rgba(0,0,0,.22);
   }
@@ -145,7 +145,7 @@ const STYLE = `
     font-weight: 850;
   }
   .tiktok-feed-tabs button { min-height: 34px; padding: 7px 13px; border-radius: 999px; font-size: 12px; }
-  .tiktok-feed-tabs button.active { color: #fff; background: rgba(255,255,255,.13); }
+  .tiktok-feed-tabs button.active { color: #fff; background: linear-gradient(145deg, #6545a0, #3e285c); }
   .tiktok-feed-sort { padding: 3px; }
   .tiktok-feed-sort button { min-height: 27px; padding: 5px 9px; border-radius: 999px; font-size: 9px; }
   .tiktok-feed-sort button.active { color: #fff; background: linear-gradient(110deg, rgba(155,92,255,.54), rgba(255,95,183,.35)); }
@@ -233,9 +233,9 @@ const STYLE = `
     height: 43px;
     display: grid;
     place-items: center;
-    border: 1px solid rgba(255,255,255,.14);
+    border: 1px solid var(--winter-frame);
     border-radius: 50%;
-    background: rgba(8,8,12,.52);
+    background: rgba(28,20,45,.88);
     backdrop-filter: blur(12px);
   }
   .tiktok-feed-rail-action small { color: #fff; font-size: 9px; font-weight: 800; }
@@ -334,10 +334,10 @@ const STYLE = `
     max-height: min(78dvh, 760px);
     overflow-y: auto;
     padding: 16px max(14px, var(--tg-safe-right, 0px)) calc(18px + var(--tg-safe-bottom, 0px)) max(14px, var(--tg-safe-left, 0px));
-    border: 1px solid rgba(180,130,255,.22);
+    border: 1px solid var(--winter-frame);
     border-bottom: 0;
     border-radius: 28px 28px 0 0;
-    background: rgba(13,12,19,.98);
+    background: var(--winter-surface);
     box-shadow: 0 -30px 90px rgba(0,0,0,.58);
   }
   .tiktok-sheet-handle { width: 42px; height: 4px; margin: 0 auto 14px; border-radius: 999px; background: rgba(255,255,255,.22); }
