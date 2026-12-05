@@ -1,3 +1,10 @@
+## Active Feature — ROXY winter splash (2026-12-05)
+
+- Baseline 6a7685f3b51746992835a4507f1fe3f516320c23. Existing shared RoxyLoadingVideo already provides responsive MP4/WebM, reduced-motion and non-blocking readiness. Replace only approved seasonal media, cache-bust URLs and preserve full greeting with contain.
+- No API, database, authorization, payment, provider, migration or admin changes; those verification categories are N/A. No change to boot lifecycle or telemetry. Seasonal assets are a user-approved static design; rollback by reverting this PR. Keep 4K master outside web bundle; mobile delivery 1080x1920, desktop 1920x1080.
+- Verify media formats, dimensions, 150 frames at 30 fps, no audio, source media selection, fallback and app-ready behavior. Exact-head CI and deployment smoke required. Local .agents index unavailable remotely; reviewed primary skills README, claw frontend QA, wondelai refactoring-ui, dev-agents-pack, agentskills spec README (no app-specific guidance), anthropics frontend-design.
+- Public marketing landing has no existing boot video; do not obstruct landing navigation. Scope is shared Mini App/browser-app splash.
+
 ## Active Fix — Telegram-independent web referrals (2026-12-02)
 
 - Baseline `f74acd796d45e7061316b37a15c7fc75f4011b2e` scopes browser links to navigation, and ordinary web referral URLs still depend on the inviter's Telegram ID. Reuse the canonical (already public social) account UUID in a separate `refw_` namespace for web partner and public trend links.

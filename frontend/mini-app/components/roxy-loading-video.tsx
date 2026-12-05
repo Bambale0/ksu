@@ -52,10 +52,10 @@ export function RoxyLoadingVideo({ message = "Студия творчества"
         onPlaying={() => setPlaying(true)}
         onError={() => setFallback(true)}
       >
-        <source src="/mini-app/loading/roxy-loading-mobile-9x16.mp4" type="video/mp4" media={MOBILE_MEDIA} />
-        <source src="/mini-app/loading/roxy-loading-mobile-9x16.webm" type="video/webm" media={MOBILE_MEDIA} />
-        <source src="/mini-app/loading/roxy-loading-web-16x9.webm" type="video/webm" />
-        <source src="/mini-app/loading/roxy-loading-web-16x9.mp4" type="video/mp4" />
+        <source src="/mini-app/loading/roxy-loading-mobile-9x16.mp4?v=winter-2026" type="video/mp4" media={MOBILE_MEDIA} />
+        <source src="/mini-app/loading/roxy-loading-mobile-9x16.webm?v=winter-2026" type="video/webm" media={MOBILE_MEDIA} />
+        <source src="/mini-app/loading/roxy-loading-web-16x9.webm?v=winter-2026" type="video/webm" />
+        <source src="/mini-app/loading/roxy-loading-web-16x9.mp4?v=winter-2026" type="video/mp4" />
       </video>
       <span className="splash-video-accessible">ROXY · {message}</span>
     </div>
