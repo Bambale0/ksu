@@ -177,7 +177,7 @@ export function LiveTrendRail({
         .live-trend-section .section-title h2 { margin:4px 0 0; font-size:25px; line-height:1; letter-spacing:-.04em; }
         .live-trend-rail { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(210px, 76vw); gap:12px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; padding:2px 2px 8px; scrollbar-width:none; }
         .live-trend-rail::-webkit-scrollbar { display:none; }
-        .live-trend-card { position:relative; min-height:280px; overflow:hidden; border:1px solid rgba(185,105,255,.28); border-radius:26px; background:#0b0910; color:#fff; scroll-snap-align:start; box-shadow:0 18px 42px rgba(0,0,0,.24); }
+        .live-trend-card { position:relative; min-height:280px; overflow:hidden; border:1px solid var(--winter-frame); border-radius:26px; background:#0b0910; color:#fff; scroll-snap-align:start; box-shadow:0 18px 42px rgba(0,0,0,.24); }
         .live-trend-open { position:absolute; inset:0; width:100%; padding:0; border:0; background:transparent; color:inherit; text-align:left; }
         .live-trend-media { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#0b0910; }
         .live-trend-open::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.04) 28%,rgba(4,3,7,.86) 100%); pointer-events:none; }
