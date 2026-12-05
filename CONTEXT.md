@@ -1,3 +1,8 @@
+## Active Fix — remove legacy ROXY startup visuals (2026-12-05)
+
+- User requests removal of the old startup screen, not the approved winter animation. Baseline PR #693 head 1286392d66ffbcc9017dca0df5ce6e29911b2ba0; existing auth, entry, action and app gates flash old ROXY text/animated RX while media decodes. Use the existing winter loader at entry/action transitions, and static responsive posters extracted from the exact deployed approved winter MP4s for loading, autoplay failure and reduced motion. Keep error alerts, deep-link/back-marker behavior, 7000ms canonical hold and readiness unchanged. No additional video, no API/security/DB changes.
+- Add source and Playwright coverage for absence of legacy RX animation, correct poster selection, fallback and onboarding stacking. CI and visual device verification pending. Rollback by reverting the change.
+
 ## Active Feature — seven-second ROXY startup (2026-12-05)
 
 - Extend winter interface PR #693: minimum 7000 ms on successful canonical app startup, measured from first shared video mount across auth and app boot, without waiting on video playback. Slow data still controls readiness; no artificial delay for login redirects or internal navigation after boot. Retain the five-second looping media, fallback and reduced motion.
