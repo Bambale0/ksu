@@ -105,33 +105,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   backdrop-filter: blur(22px) saturate(130%);
 }
 
-/* The gap between the brand and balance owns the artwork. */
-.roxy-app > .topbar:has(> .brand > .roxy-mark)::before,
-.roxy-app > .topbar:has(> .brand > .roxy-mark)::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: calc(50% + var(--tg-safe-top) / 2 - 14px);
-  width: min(440px, max(0px, calc(100% - 255px - var(--tg-safe-left) - var(--tg-safe-right))));
-  height: 28px;
-  margin-inline: auto;
-  pointer-events: none;
-}
-.roxy-app > .topbar:has(> .brand > .roxy-mark)::before {
-  background: url("./winter-fir.webp") center / contain no-repeat;
-  animation: roxy-winter-fir 12s ease-in-out infinite;
-}
-.roxy-app > .topbar:has(> .brand > .roxy-mark)::after {
-  top: 0;
-  width: 100%;
-  height: 10px;
-  background: var(--winter-garland) repeat-x top left / 144px 10px;
-  animation: roxy-winter-lights 6s ease-in-out infinite;
-}
-.roxy-app > .topbar:has(> .brand > .roxy-mark) {
+/* Let the fir shrink with the actual space between the header controls. */
+.roxy-app > .winter-topbar {
   background: linear-gradient(180deg, #261737, #110d22 74%);
 }
-.roxy-app > .topbar .brand > .roxy-mark {
+.winter-header-fir {
+  flex: 1;
+  min-width: 0;
+  max-width: 440px;
+  height: 28px;
+  margin-inline: auto;
+  background: url("./winter-fir.webp") center / contain no-repeat;
+  pointer-events: none;
+  animation: roxy-winter-fir 12s ease-in-out infinite;
+}
+.winter-topbar::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: var(--winter-garland) repeat-x top left / 144px 10px;
+  pointer-events: none;
+  animation: roxy-winter-lights 6s ease-in-out infinite;
+}
+.roxy-app > .winter-topbar .brand > .roxy-mark {
   position: relative;
   overflow: visible;
   border-radius: 50%;
@@ -142,7 +139,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     radial-gradient(ellipse at 40% 42%, #5545b7, #261949 65%, #0c0b23);
   box-shadow: inset 0 -3px 3px #1e123e, 0 1px 5px #090719, 0 0 10px #876be57a;
 }
-.roxy-app > .topbar .brand > .roxy-mark::before {
+.roxy-app > .winter-topbar .brand > .roxy-mark::before {
   content: "";
   position: absolute;
   top: -4px;
@@ -152,7 +149,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   background: linear-gradient(90deg, #744962, #ffe2aa 48%, #9d625f);
   pointer-events: none;
 }
-.roxy-app > .topbar .brand > .roxy-mark > span {
+.roxy-app > .winter-topbar .brand > .roxy-mark > span {
   color: #fff3ff;
   background: none;
   text-shadow: 0 1px 2px #251346;
@@ -168,8 +165,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   76% { opacity: .94; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .roxy-app > .topbar:has(> .brand > .roxy-mark)::before,
-  .roxy-app > .topbar:has(> .brand > .roxy-mark)::after { animation: none; }
+  .winter-header-fir, .winter-topbar::after { animation: none; }
 }
 
 .brand {

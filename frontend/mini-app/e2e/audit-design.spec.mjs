@@ -21,7 +21,7 @@ const trendFixtures = [
   reference_requirements: { kind: 'none', min: 0, max: 0 }, prompt_hidden: true, prompt_actions_allowed: false,
 }));
 
-async function mockDesign(page, { trends = false } = {}) {
+async function mockDesign(page, { trends = false, balance = '150.00' } = {}) {
   if (trends) {
     await page.route('**/mini-app/fixtures/winter-trend.mp4', (route) => route.fulfill({
       path: fileURLToPath(new URL('../../../tests/fixtures/trend-preview-portrait.mp4', import.meta.url)),
@@ -42,7 +42,7 @@ async function mockDesign(page, { trends = false } = {}) {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())) return route.abort();
     const path = new URL(route.request().url()).pathname;
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    if (path === '/api/v1/me') return json({ id: 'user_1', telegram_id: 777, first_name: 'QA', username: 'qa_user', balance_rox: '150.00' });
+    if (path === '/api/v1/me') return json({ id: 'user_1', telegram_id: 777, first_name: 'QA', username: 'qa_user', balance_rox: balance });
     if (path === '/api/v1/trends') return json({ items: trends ? trendFixtures : [] });
     if (path === '/api/v1/onboarding') return json({ enabled: false, completed: true });
     if (path === '/api/v1/generations/models') return json({ models: [model], families: [{
@@ -60,7 +60,7 @@ async function mockDesign(page, { trends = false } = {}) {
 }
 
 async function openDesign(page, route) {
-  await page.goto(`/mini-app/?route=${route}`);
+  await page.goto(`/mini-app/?route=${route}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.roxy-app')).toBeVisible();
 }
 
@@ -230,7 +230,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const bounds = node.getBoundingClientRect();
       return {
         withinViewport: bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight,
-        noPageOverflow: document.documentElement.scrollWidth === innerWidth && document.body.scrollWidth === innerWidth,
+        noPageOverflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) <= document.documentElement.clientWidth,
         controls: Array.from(node.querySelectorAll('button'), (button) => {
           const box = button.getBoundingClientRect();
           return box.height >= 44 && box.width >= 44 &&
@@ -257,7 +257,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const layers = [
       [page.locator('body'), '::before'],
       [page.locator('body'), '::after'],
-      [header, '::before'],
+      [header.locator('.winter-header-fir'), null],
       [header, '::after'],
       [nav, '::before'],
       [nav.getByRole('button', { name: 'Создать' }), '::before'],
@@ -289,3 +289,19 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await video.getByRole('button').click({ trial: true });
   });
 }
+
+test('winter fir fits between the header controls with a long balance', async ({ page }) => {
+  await page.setViewportSize({ width: 414, height: 896 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockDesign(page, { balance: '123456789.00' });
+  await openDesign(page, 'home');
+
+  const fir = page.locator('.winter-header-fir');
+  await expect(fir).toBeVisible();
+  expect(await fir.evaluate((node) => {
+    const firBounds = node.getBoundingClientRect();
+    const brand = node.previousElementSibling.getBoundingClientRect();
+    const balance = node.nextElementSibling.getBoundingClientRect();
+    return firBounds.left >= brand.right && firBounds.right <= balance.left;
+  })).toBe(true);
+});
