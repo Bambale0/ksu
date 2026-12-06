@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
 const model = {
@@ -10,7 +11,23 @@ const model = {
   },
 };
 
-async function mockDesign(page) {
+const trendFixtures = [
+  { id: 'winter-photo', title: 'Зимний портрет', media_type: 'image', cost_rox: '23.00',
+    preview_url: '/site-assets/roxy-reference-hero.webp' },
+  { id: 'winter-motion', title: 'Зимнее движение', media_type: 'video', cost_rox: '58.00',
+    preview_url: '/mini-app/fixtures/winter-trend.mp4', preview_thumbnail_url: '/site-assets/roxy-hero-cutout.webp' },
+].map((item) => ({
+  ...item, description: 'Пример тренда', model: { id: model.id, title: model.title, family: model.family },
+  reference_requirements: { kind: 'none', min: 0, max: 0 }, prompt_hidden: true, prompt_actions_allowed: false,
+}));
+
+async function mockDesign(page, { trends = false, balance = '150.00' } = {}) {
+  if (trends) {
+    await page.route('**/mini-app/fixtures/winter-trend.mp4', (route) => route.fulfill({
+      path: fileURLToPath(new URL('../../../tests/fixtures/trend-preview-portrait.mp4', import.meta.url)),
+      contentType: 'video/mp4',
+    }));
+  }
   await page.addInitScript(() => {
     window.Telegram = { WebApp: {
       initData: 'query_id=audit-design&hash=test',
@@ -25,7 +42,8 @@ async function mockDesign(page) {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())) return route.abort();
     const path = new URL(route.request().url()).pathname;
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-    if (path === '/api/v1/me') return json({ id: 'user_1', telegram_id: 777, first_name: 'QA', username: 'qa_user', balance_rox: '150.00' });
+    if (path === '/api/v1/me') return json({ id: 'user_1', telegram_id: 777, first_name: 'QA', username: 'qa_user', balance_rox: balance });
+    if (path === '/api/v1/trends') return json({ items: trends ? trendFixtures : [] });
     if (path === '/api/v1/onboarding') return json({ enabled: false, completed: true });
     if (path === '/api/v1/generations/models') return json({ models: [model], families: [{
       id: 'nano_banana', family: 'nano_banana', title: 'Nano Banana', media_types: ['image'],
@@ -42,7 +60,7 @@ async function mockDesign(page) {
 }
 
 async function openDesign(page, route) {
-  await page.goto(`/mini-app/?route=${route}`);
+  await page.goto(`/mini-app/?route=${route}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.roxy-app')).toBeVisible();
 }
 
@@ -149,7 +167,7 @@ test('partner transfer fields keep the product form styling and editable focus',
 
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`winter menu retains six routes at ${viewport.width}px`, async ({ page }, testInfo) => {
+  test(`winter menu retains six routes at ${viewport.width}px`, async ({ page, browserName }, testInfo) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockDesign(page);
@@ -176,10 +194,119 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       });
       expect(bounds.left).toBeGreaterThanOrEqual(-1);
       expect(bounds.right).toBeLessThanOrEqual(bounds.width + 1);
-      await testInfo.attach(`winter-${viewport.width}-${destination}`, {
-        body: await page.screenshot({ animations: 'disabled' }),
-        contentType: 'image/png',
-      });
+      if (browserName === 'chromium') {
+        await testInfo.attach(`winter-${viewport.width}-${destination}`, {
+          body: await page.screenshot({ animations: 'disabled' }),
+          contentType: 'image/png',
+        });
+      }
     }
   });
 }
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test(`winter decorations frame media and leave controls tappable at ${viewport.width}px`, async ({ page, browserName }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await mockDesign(page, { trends: true });
+    await openDesign(page, 'home');
+
+    const card = page.locator('#roxy-home-live-trends .live-trend-card');
+    const photo = card.filter({ hasText: 'Зимний портрет' });
+    const video = card.filter({ hasText: 'Зимнее движение' });
+    const header = page.locator('.topbar');
+    const nav = page.getByRole('navigation', { name: 'Основная навигация' });
+    const labels = ['Каталог', 'Лента', 'Создать', 'ИИ ЧАТ', 'Партнёры', 'Профиль'];
+    await expect(nav.getByRole('button')).toHaveText(labels);
+    await expect(photo).toContainText('23');
+    await expect(video).toContainText('58');
+
+    // Keep sticky chrome, the first card and its price in the same captured frame.
+    await photo.evaluate((node) => {
+      const headerBottom = document.querySelector('.topbar').getBoundingClientRect().bottom;
+      window.scrollBy(0, node.getBoundingClientRect().top - headerBottom - 50);
+    });
+    const photoMedia = photo.locator('img');
+    await expect.poll(() => photoMedia.evaluate((node) => node.naturalWidth)).toBeGreaterThan(0);
+
+    const points = await nav.evaluate((node) => {
+      const bounds = node.getBoundingClientRect();
+      return {
+        withinViewport: bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight,
+        noPageOverflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) <= document.documentElement.clientWidth,
+        controls: Array.from(node.querySelectorAll('button'), (button) => {
+          const box = button.getBoundingClientRect();
+          return box.height >= 44 && box.width >= 44 &&
+            button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        }),
+      };
+    });
+    expect(points).toEqual({ withinViewport: true, noPageOverflow: true, controls: labels.map(() => true) });
+    await header.getByRole('button', { name: 'ROXY — главная' }).click({ trial: true });
+    await header.locator('#balance').click({ trial: true });
+
+    const frame = await photoMedia.evaluate((media) => {
+      const card = media.closest('article');
+      const outer = card.getBoundingClientRect();
+      const inner = media.getBoundingClientRect();
+      return {
+        top: inner.top - outer.top, bottom: outer.bottom - inner.bottom,
+        left: inner.left - outer.left, right: outer.right - inner.right,
+      };
+    });
+    for (const inset of Object.values(frame)) expect(inset).toBeGreaterThanOrEqual(4);
+    await photo.getByRole('button').click({ trial: true });
+
+    const layers = [
+      [page.locator('body'), '::before'],
+      [page.locator('body'), '::after'],
+      [header.locator('.winter-header-fir'), null],
+      [header, '::after'],
+      [nav, '::before'],
+      [nav.getByRole('button', { name: 'Создать' }), '::before'],
+      [photo, '::before'],
+    ];
+    const layerStyle = (node, pseudo) => {
+      const style = getComputedStyle(node, pseudo);
+      return { animation: style.animationName, pointerEvents: style.pointerEvents };
+    };
+    for (const [layer, pseudo] of layers) {
+      const style = await layer.evaluate(layerStyle, pseudo);
+      expect(style.pointerEvents).toBe('none');
+      expect(style.animation).not.toBe('none');
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const [layer, pseudo] of layers) {
+      await expect.poll(() => layer.evaluate(layerStyle, pseudo)).toEqual({ animation: 'none', pointerEvents: 'none' });
+    }
+
+    // Chromium owns screenshot artifacts; both engines verify the same behavior.
+    if (browserName === 'chromium') {
+      const screenshot = testInfo.outputPath(`winter-catalog-${viewport.width}.png`);
+      await page.screenshot({ path: screenshot, animations: 'disabled', scale: 'css' });
+      await testInfo.attach(`winter-catalog-${viewport.width}`, { path: screenshot, contentType: 'image/png' });
+    }
+
+    const videoMedia = video.locator('video');
+    await videoMedia.scrollIntoViewIfNeeded();
+    await expect(videoMedia).toHaveAttribute('src', '/mini-app/fixtures/winter-trend.mp4');
+    await expect(videoMedia).toHaveAttribute('poster', '/site-assets/roxy-hero-cutout.webp');
+    await expect(videoMedia).toHaveJSProperty('playsInline', true);
+    await video.getByRole('button').click({ trial: true });
+  });
+}
+
+test('winter fir fits between the header controls with a long balance', async ({ page }) => {
+  await page.setViewportSize({ width: 414, height: 896 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockDesign(page, { balance: '123456789.00' });
+  await openDesign(page, 'home');
+
+  const fir = page.locator('.winter-header-fir');
+  await expect(fir).toBeVisible();
+  expect(await fir.evaluate((node) => {
+    const firBounds = node.getBoundingClientRect();
+    const brand = node.previousElementSibling.getBoundingClientRect();
+    const balance = node.nextElementSibling.getBoundingClientRect();
+    return firBounds.left >= brand.right && firBounds.right <= balance.left;
+  })).toBe(true);
+});

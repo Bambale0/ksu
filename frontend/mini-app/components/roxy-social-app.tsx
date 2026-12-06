@@ -734,11 +734,12 @@ export function RoxySocialApp() {
         onTrendDeleted={handleTrendDeleted}
         onRetryTrends={loadTrends}
       />
-      <header className="topbar">
+      <header className="topbar winter-topbar">
         <button className="brand" type="button" data-roxy-customer-route="home" onClick={() => navigate("home")} aria-label="ROXY — главная">
           <RoxyMark />
           <span className="brand-copy"><strong>ROXY</strong><small>Студия творчества</small></span>
         </button>
+        <span className="winter-header-fir" aria-hidden="true" />
         <button id="balance" className="balance-button" type="button" onClick={openPayments}>
           <span>Баланс</span><strong>{me ? `${compact(me.balance_rox)} ROX` : "—"}</strong>
         </button>
@@ -804,17 +805,17 @@ function CatalogScreen({ canonicalHome = false, models, families, trends, onCrea
     <div className="segmented scrollable">{(["all", "image", "video", "audio"] as const).map((key) => <button key={key} type="button" className={media === key ? "active" : ""} onClick={() => setMedia(key)}>{key === "all" ? "Все" : key === "image" ? "Фото" : key === "video" ? "Видео" : "Музыка"}</button>)}</div>
     <SectionTitle kicker="Тренды" title="Готовые сценарии" />
     <TrendCarousel className="ready-trend-rail" label="Готовые сценарии">
-      {filteredTrends.slice(0, 12).map((trend) => <button className="ready-trend-card" data-trend-launch="true" type="button" key={trend.id} onClick={() => void onRunTrend(trend)}>
-        {trend.preview_url ? <TrendPreviewMedia className="ready-trend-cover" mediaType={trend.media_type} url={trend.preview_url} thumbnailUrl={trend.preview_thumbnail_url} /> : null}
+      {filteredTrends.slice(0, 12).map((trend) => <button className="ready-trend-card winter-trend-frame" data-trend-launch="true" type="button" key={trend.id} onClick={() => void onRunTrend(trend)}>
+        {trend.preview_url ? <TrendPreviewMedia className="ready-trend-cover winter-trend-media" mediaType={trend.media_type} url={trend.preview_url} thumbnailUrl={trend.preview_thumbnail_url} /> : null}
         {trend.media_type === "video" ? <span className="ready-trend-video" aria-label="Видео"><Icon name={modelIcon(trend.media_type)} /></span> : null}
         <span className="ready-trend-copy"><strong>{trend.title}</strong><span className="price-pill">{priceLabel(trend.cost_rox)}</span></span>
       </button>)}
     </TrendCarousel>
     <style>{`
       .ready-trend-rail{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(136px,43%,220px);gap:10px;min-width:0;overflow-x:auto;scroll-snap-type:x proximity;padding:3px}
-      .ready-trend-card{position:relative;isolation:isolate;display:flex;align-items:end;aspect-ratio:3/4;overflow:hidden;border:1px solid #554269;border-radius:18px;background:#20172b;color:white;text-align:left;padding:12px;scroll-snap-align:start}
-      .ready-trend-cover{position:absolute;inset:0;object-fit:cover;width:100%;height:100%;z-index:-2}
-      .ready-trend-card::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 25%,rgba(9,6,14,.96))}
+      .ready-trend-card{position:relative;isolation:isolate;display:flex;align-items:end;aspect-ratio:3/4;overflow:hidden;border-radius:18px;color:white;text-align:left;padding:12px;scroll-snap-align:start}
+      .ready-trend-cover{z-index:-2}
+      .ready-trend-card::after{content:"";position:absolute;inset:var(--winter-trend-inset);border-radius:12px;pointer-events:none;z-index:-1;background:linear-gradient(transparent 25%,rgba(9,6,14,.96))}
       .ready-trend-copy{display:grid;gap:8px;justify-items:start;overflow-wrap:anywhere}
       .ready-trend-video{position:absolute;right:8px;top:8px;background:#191421;border-radius:9px;padding:6px}
     `}</style>
