@@ -92,9 +92,18 @@ test('native phone shows winter poster immediately while the media is buffering'
   await expect(splash.locator('.splash-video-poster img')).toBeVisible();
   const onboardingOverlay = page.locator('.onboarding-overlay.roxy-onboarding-v2');
   await expect(onboardingOverlay).toBeVisible();
-  const splashLayer = await splash.evaluate((node) => Number(getComputedStyle(node).zIndex));
-  const onboardingLayer = await onboardingOverlay.evaluate((node) => Number(getComputedStyle(node).zIndex));
-  expect(splashLayer).toBeGreaterThan(onboardingLayer);
+  // Auth-to-app handoff can replace the splash DOM node during WebKit hydration.
+  // Read both live layers and their hit-test order in one browser task. Retry
+  // only the observation, not the expected layering or the actual app behavior.
+  await expect.poll(() => page.evaluate(() => {
+    const splash = document.querySelector('.splash-video');
+    const onboarding = document.querySelector('.onboarding-overlay.roxy-onboarding-v2');
+    if (!splash?.isConnected || !onboarding?.isConnected) return false;
+    const splashLayer = Number.parseInt(getComputedStyle(splash).zIndex, 10);
+    const onboardingLayer = Number.parseInt(getComputedStyle(onboarding).zIndex, 10);
+    const top = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+    return splashLayer > onboardingLayer && !!top && splash.contains(top);
+  }), { message: 'winter splash must be the actual topmost layer above onboarding' }).toBe(true);
 
   await expect.poll(() => splash.locator('.splash-video-poster img').evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
   expect(await splash.locator('.splash-video-poster img').evaluate((element) => element.currentSrc)).toContain('roxy-winter-poster-mobile-9x16.svg');
