@@ -256,6 +256,32 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     for (const inset of Object.values(frame)) expect(inset).toBeGreaterThanOrEqual(4);
     await photo.getByRole('button').click({ trial: true });
 
+    // The approved artwork must actually be loaded by its rendered layer, not
+    // merely present in the repository or replaced by a gradient.
+    const approvedArt = [
+      [header.locator('.winter-header-fir'), null, 'garland'],
+      [header.locator('.brand .roxy-mark'), null, 'rx-ornament'],
+      [nav, '::before', 'garland'],
+      [nav.getByRole('button', { name: 'Создать' }), '::before', 'magic-halo'],
+      [photo, null, 'corner-left'],
+      [photo, null, 'corner-right'],
+      [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'crystal-snow'],
+    ];
+    for (const [layer, pseudo, name] of approvedArt) {
+      const loaded = await layer.evaluate(async (node, { pseudo, name }) => {
+        const background = getComputedStyle(node, pseudo).backgroundImage;
+        const urls = Array.from(background.matchAll(/url\((?:"([^"]+)"|'([^']+)'|([^)]*))\)/g),
+          match => match[1] || match[2] || match[3]);
+        const url = urls.find(candidate => candidate.includes('winter-approved-' + name));
+        if (!url) return false;
+        const image = new Image();
+        image.src = url;
+        try { await image.decode(); } catch { return false; }
+        return image.naturalWidth > 0 && image.naturalHeight > 0;
+      }, { pseudo, name });
+      expect(loaded, 'approved artwork must decode: ' + name).toBe(true);
+    }
+
     const layers = [
       [page.locator('body'), '::before'],
       [page.locator('body'), '::after'],
