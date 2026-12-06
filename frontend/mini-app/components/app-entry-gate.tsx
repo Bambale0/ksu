@@ -6,6 +6,7 @@ import { getStartParamFallback, initTelegram } from "@/lib/telegram";
 import { FeedStartApp } from "./feed-startapp-app";
 import { GenerationActionGate } from "./generation-action-app";
 import { ProfileStartApp } from "./profile-startapp-app";
+import { RoxyLoadingVideo } from "./roxy-loading-video";
 
 const POST_LINK = /^feed_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:_ref_(\d+))?$/i;
 const REMIX_LINK = /^remix_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:_ref_(\d+))?$/i;
@@ -141,7 +142,7 @@ function TrendStartApp({ trendId, payload }: { trendId: string; payload: string 
     markTargetConsumed(CONSUMED_TREND_TARGET_KEY, payload);
     window.location.replace(`/mini-app/trend/?id=${encodeURIComponent(trendId)}`);
   }, [payload, trendId]);
-  return <div className="splash" role="status"><EntryBackMarker /><strong>ROXY</strong><small>Открываю тренд…</small></div>;
+  return <><EntryBackMarker /><RoxyLoadingVideo message="Открываю тренд…" /></>;
 }
 
 function ProfileTarget({ referralCode, payload }: { referralCode: string; payload: string }) {
@@ -158,7 +159,7 @@ function PrivateRepeatTarget({ token }: { token: string }) {
     // or intercept its controls.
     window.location.replace(`/mini-app/repeat/?token=${encodeURIComponent(token)}`);
   }, [token]);
-  return <div className="splash" role="status"><EntryBackMarker /><strong>ROXY</strong><small>Открываю приватный повтор…</small></div>;
+  return <><EntryBackMarker /><RoxyLoadingVideo message="Открываю приватный повтор…" /></>;
 }
 
 export function AppEntryGate() {
@@ -176,7 +177,7 @@ export function AppEntryGate() {
     setReady(true);
   }, []);
 
-  if (!ready) return <div className="splash" role="status"><EntryBackMarker /><strong>ROXY</strong><small>Открываю ссылку…</small></div>;
+  if (!ready) return <><EntryBackMarker /><RoxyLoadingVideo message="Открываю ссылку…" /></>;
   if (target?.kind === "profile") return <ProfileTarget referralCode={target.referralCode} payload={target.payload} />;
   if (target?.kind === "repeat") return <PrivateRepeatTarget token={target.token} />;
   if (target?.kind === "trend") return <TrendStartApp trendId={target.trendId} payload={target.payload} />;

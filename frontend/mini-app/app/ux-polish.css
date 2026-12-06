@@ -52,8 +52,8 @@
   height: 42px;
   border-radius: 15px;
   color: #fff;
-  background: var(--gradient);
-  box-shadow: 0 16px 38px rgba(189, 93, 255, .36), 0 0 42px rgba(255, 95, 183, .22);
+  background: var(--winter-crystal);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -3px 4px rgba(57,20,100,.42), 0 0 18px rgba(190,126,255,.38);
 }
 
 .bottom-nav button.central small {
@@ -63,7 +63,8 @@
 }
 
 .bottom-nav button.active:not(.central) {
-  background: rgba(155, 92, 255, .09);
+  background: linear-gradient(155deg, rgba(174,142,255,.24), rgba(96,66,156,.12));
+  box-shadow: inset 0 0 0 1px var(--winter-frame), inset 0 1px rgba(224,207,255,.14);
 }
 
 .bottom-nav button.active:not(.central)::after {

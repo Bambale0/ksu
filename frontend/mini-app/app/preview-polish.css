@@ -2,11 +2,11 @@
    Behavior stays in roxy-social-app.tsx; this layer only reshapes the active Preview UI. */
 
 .preview-card {
-  border-color: rgba(163, 92, 255, 0.34);
+  border-color: var(--winter-frame);
   background:
     radial-gradient(circle at 50% 0%, rgba(139, 78, 255, 0.16), transparent 34%),
     radial-gradient(circle at 100% 30%, rgba(255, 82, 188, 0.10), transparent 31%),
-    rgba(8, 8, 14, 0.98);
+    var(--surface);
   box-shadow:
     0 26px 82px rgba(0, 0, 0, 0.58),
     inset 0 1px 0 rgba(255, 255, 255, 0.045);
@@ -24,10 +24,8 @@
   margin-top: 2px;
   padding: 18px 15px 15px !important;
   border-radius: 23px;
-  border: 1px solid rgba(160, 91, 255, 0.42);
-  background:
-    radial-gradient(circle at 86% 8%, rgba(178, 92, 255, 0.15), transparent 33%),
-    linear-gradient(180deg, rgba(20, 17, 31, 0.98), rgba(9, 9, 16, 0.985));
+  border: 1px solid var(--winter-frame);
+  background: var(--winter-surface);
   box-shadow:
     0 0 28px rgba(121, 72, 255, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.052);

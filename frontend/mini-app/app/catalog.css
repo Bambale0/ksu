@@ -1,7 +1,7 @@
 /* Catalog remains a full discovery surface: feature hub, trends, filters and model families. */
 
 .catalog-service-groups { display: grid; gap: 10px; margin-top: 12px; }
-.catalog-disclosure { min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: rgba(255,255,255,.025); }
+.catalog-disclosure { min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--winter-surface); box-shadow: var(--winter-bevel); }
 .catalog-disclosure > summary { min-height: 52px; padding: 15px; cursor: pointer; font-weight: 800; font-size: 14px; line-height: 1.4; }
 .catalog-disclosure > summary:focus-visible { outline: 2px solid var(--violet-soft); outline-offset: 3px; border-radius: 16px; }
 .catalog-disclosure > .tool-grid,
@@ -25,9 +25,8 @@
   -webkit-text-fill-color: #c98cff !important;
   -webkit-tap-highlight-color: rgba(201, 140, 255, .16);
   border-color: rgba(185, 116, 255, .30);
-  background:
-    radial-gradient(circle at 18% 0%, rgba(173, 92, 255, .11), transparent 48%),
-    rgba(255, 255, 255, .025);
+  background: var(--winter-surface);
+  box-shadow: var(--winter-bevel);
 }
 
 #roxy-backend-parity-features .roxy-service-card strong {

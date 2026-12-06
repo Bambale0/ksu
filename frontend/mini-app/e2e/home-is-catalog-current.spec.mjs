@@ -192,3 +192,34 @@ test('structured video uploads lock edits and report upload errors', async ({ pa
   });
   await expect(editor.getByRole('alert')).toHaveText('Не удалось загрузить файл. Попробуйте ещё раз.');
 });
+
+
+test('winter decoration is behind content, static with reduced motion and preserves responsive navigation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockHomeCatalog(page);
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/mini-app/?route=home');
+    await expectCanonicalCatalog(page);
+    const decoration = await page.evaluate(() => {
+      const snow = getComputedStyle(document.body, '::before');
+      const header = getComputedStyle(document.querySelector('.topbar'));
+      return {
+        snow: snow.backgroundImage,
+        pointerEvents: snow.pointerEvents,
+        animationName: snow.animationName,
+        garland: header.backgroundImage,
+        horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    expect(decoration.snow).toContain('data:image/svg+xml');
+    expect(decoration.pointerEvents).toBe('none');
+    expect(decoration.animationName).toBe('none');
+    expect(decoration.garland).toContain('data:image/svg+xml');
+    expect(decoration.horizontalOverflow).toBe(false);
+    const create = page.locator('.bottom-nav button[data-roxy-customer-route="create"]');
+    await expect(create).toBeVisible();
+    await create.click();
+    await expect(page).toHaveURL(/[?&]route=create(?:&|$)/);
+  }
+});

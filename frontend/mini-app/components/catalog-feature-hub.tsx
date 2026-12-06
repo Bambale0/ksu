@@ -243,9 +243,9 @@ function FeatureHub({ mode }: { mode: "catalog" | "tools" }) {
           min-width: 0;
           padding: 16px;
           border-radius: 20px;
-          border: 1px solid rgba(177, 92, 255, 0.28);
-          background: radial-gradient(circle at 0% 0%, rgba(188, 99, 255, 0.18), transparent 34%), rgba(15, 12, 22, 0.82);
-          box-shadow: 0 18px 46px rgba(0, 0, 0, 0.26);
+          border: 1px solid var(--winter-frame);
+          background: var(--winter-surface);
+          box-shadow: var(--winter-bevel);
         }
         .catalog-feature-hero h2 {
           margin: 7px 0 8px;
@@ -293,12 +293,12 @@ function FeatureHub({ mode }: { mode: "catalog" | "tools" }) {
           padding: 12px;
           min-height: 80px;
           border-radius: 18px;
-          border: 1px solid rgba(177, 92, 255, 0.28);
-          background: rgba(14, 12, 20, 0.92);
+          border: 1px solid var(--winter-frame);
+          background: var(--winter-surface);
           color: inherit;
           text-align: left;
           text-decoration: none;
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+          box-shadow: var(--winter-bevel);
         }
         .catalog-feature-card:active {
           transform: translateY(1px) scale(0.995);
@@ -325,7 +325,7 @@ function FeatureHub({ mode }: { mode: "catalog" | "tools" }) {
           place-items: center;
           color: white;
           border: 1px solid rgba(214, 134, 255, 0.36);
-          background: linear-gradient(145deg, rgba(178, 75, 255, 0.45), rgba(68, 35, 104, 0.78));
+          background: var(--winter-crystal);
           box-shadow: 0 12px 30px rgba(159, 73, 255, 0.18);
         }
         .catalog-feature-pill {

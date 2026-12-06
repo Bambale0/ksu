@@ -1,3 +1,20 @@
+## Active Fix — remove legacy ROXY startup visuals (2026-12-05)
+
+- User requests removal of the old startup screen, not the approved winter animation. Baseline PR #693 head 1286392d66ffbcc9017dca0df5ce6e29911b2ba0; existing auth, entry, action and app gates flash old ROXY text/animated RX while media decodes. Use the existing winter loader at entry/action transitions, and static responsive posters extracted from the exact deployed approved winter MP4s for loading, autoplay failure and reduced motion. Keep error alerts, deep-link/back-marker behavior, 7000ms canonical hold and readiness unchanged. No additional video, no API/security/DB changes.
+- Add source and Playwright coverage for absence of legacy RX animation, correct poster selection, fallback and onboarding stacking. CI and visual device verification pending. Rollback by reverting the change.
+
+## Active Feature — seven-second ROXY startup (2026-12-05)
+
+- Extend winter interface PR #693: minimum 7000 ms on successful canonical app startup, measured from first shared video mount across auth and app boot, without waiting on video playback. Slow data still controls readiness; no artificial delay for login redirects or internal navigation after boot. Retain the five-second looping media, fallback and reduced motion.
+- Keep production duration constant. Existing E2E-only build mode skips cosmetic hold for unrelated tests to preserve CI timing; focused timing regression explicitly exercises the real 7000 ms policy, including late data and autoplay fallback. Production builds cannot activate the E2E override. No API/authentication logic, schema, billing, provider, admin or migration changes. Exact-head CI/review and production smoke pending.
+
+## Active Feature — ROXY winter interface (2026-12-05)
+
+- Baseline 40cec1d82faf546d4ae27658230a8f7e7a3c4c24 (#692, deployed and exact SHA verified). Extend the approved winter splash into the shared React Mini App/browser app. Existing globals.css owns tokens and shell; catalog feature hub and live trends own their card styles. Keep route layout, media framing, safe areas, readiness and all business logic untouched. Independent marketing landing/admin remain outside scope.
+- Visual acceptance: layered violet/icy-blue ROXY palette; embossed frame surfaces, crystal create button; subtle snowfall behind content, compact garland along header edge, no overlapping media/controls. No extra network fetch or animation loop in JS; CSS-only decoration, pointer-events none, reduced-motion static. Keep 44px targets, mobile/desktop navigation, focus and disabled/error colors.
+- Plan: document and add focused Playwright regression, then update existing stylesheet/tokens and component-owned styles; exact-head CI/review, protected deploy, release SHA + mobile/desktop smoke. No schema/API/provider/authorization/payment/admin changes, so related verification categories N/A; no runtime configuration or telemetry changes; static artwork only. Revert PR for rollback. Visual screenshots and device verification remain pending.
+- Read AGENTS.md (previous turn), design system, existing responsive and component CSS; local .agents/SKILLS_INDEX.md unavailable in GitHub; primary Bambale0/skills README (task-specific path unavailable); claw frontend-qa, wondelai refactoring-ui, dev-agents-pack frontend instructions, agentskills README (no app-specific guidance), anthropics frontend-design. 
+
 ## Active Feature — ROXY winter splash (2026-12-05)
 
 - Baseline 6a7685f3b51746992835a4507f1fe3f516320c23. Existing shared RoxyLoadingVideo already provides responsive MP4/WebM, reduced-motion and non-blocking readiness. Replace only approved seasonal media, cache-bust URLs and preserve full greeting with contain.
