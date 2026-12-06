@@ -1,6 +1,7 @@
 "use client";
 
 import { TrendCarousel } from "@/components/trend-carousel";
+import { WinterMotion } from "./winter-motion";
 
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
@@ -199,7 +200,7 @@ export function LiveTrendRail({
         {!error && trendError ? <button className="secondary" type="button" onClick={onRetryTrends}>Повторить</button> : null}
       </div> : null}
       {trends.length ? <TrendCarousel className="live-trend-rail" label="Актуальные тренды">
-        {trends.map((trend) => (
+        {trends.map((trend, index) => (
           <article className="live-trend-card winter-trend-frame" key={trend.id}>
             <button className="live-trend-open" type="button" onClick={() => { haptic("light"); window.location.assign(`/mini-app/trend/?id=${encodeURIComponent(trend.id)}`); }}>
               {trend.preview_url ? <TrendPreviewMedia className="live-trend-media winter-trend-media" mediaType={trend.media_type} url={trend.preview_url} thumbnailUrl={trend.preview_thumbnail_url} /> : null}
@@ -213,6 +214,7 @@ export function LiveTrendRail({
               <button className="live-trend-edit" type="button" aria-label={`Редактировать ${trend.title}`} disabled={Boolean(busyId)} onClick={() => edit(trend)}>Ред.</button>
               <button className="live-trend-delete" type="button" aria-label={`Удалить ${trend.title}`} onClick={() => void remove(trend)}>{busyId === trend.id ? "…" : "Удалить"}</button>
             </> : null}
+            {index < 2 ? <WinterMotion clip={index === 0 ? "frame1" : "frame2"} className="winter-motion-frame" /> : null}
           </article>
         ))}
       </TrendCarousel> : <div className="live-trend-empty">Новые сценарии скоро появятся здесь.</div>}

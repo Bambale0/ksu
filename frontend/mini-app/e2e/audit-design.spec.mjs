@@ -321,7 +321,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       [nav, null, 'nav'],
       [nav, '::before', 'garland'],
       [nav, '::after', 'garland'],
-      [create, '::before', 'create-light'],
       [photo, null, 'snow'],
       [photo, null, 'corner-left'],
       [photo, null, 'corner-right'],
@@ -349,7 +348,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       [header, '::before'],
       [header, '::after'],
       [nav, '::before'],
-      [nav.getByRole('button', { name: 'Создать' }), '::before'],
       [photo, '::before'],
     ];
     const layerStyle = (node, pseudo) => {
@@ -366,7 +364,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect.poll(() => layer.evaluate(layerStyle, pseudo)).toEqual({ animation: 'none', pointerEvents: 'none' });
     }
 
-    await expect.poll(() => create.evaluate(node => getComputedStyle(node, '::before').backgroundImage)).toBe('none');
+    await expect(page.locator('.winter-motion video')).toHaveCount(0);
 
     // Chromium owns screenshot artifacts; both engines verify the same behavior.
     if (browserName === 'chromium') {
@@ -375,7 +373,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await testInfo.attach(`winter-catalog-${viewport.width}`, { path: screenshot, contentType: 'image/png' });
     }
 
-    const videoMedia = video.locator('video');
+    const videoMedia = video.locator('video.winter-trend-media');
     await videoMedia.scrollIntoViewIfNeeded();
     await expect(videoMedia).toHaveAttribute('src', '/mini-app/fixtures/winter-trend.mp4');
     await expect(videoMedia).toHaveAttribute('poster', '/site-assets/roxy-hero-cutout.webp');
@@ -400,18 +398,31 @@ test('winter fir fits between the header controls with a long balance', async ({
   })).toBe(true);
 });
 
-// Verify the shipped animated overlay, not a filename or marketing promise.
-test('approved golden Create light has 150 frames in a five-second loop', () => {
-  const data = readFileSync(new URL('../app/winter-gold-create-light.webp', import.meta.url));
-  expect(data.toString('ascii', 0, 4)).toBe('RIFF');
-  expect(data.toString('ascii', 8, 12)).toBe('WEBP');
-  let frames = 0, milliseconds = 0, loop = null;
-  for (let offset = 12; offset + 8 <= data.length;) {
-    const kind = data.toString('ascii', offset, offset + 4);
-    const length = data.readUInt32LE(offset + 4);
-    if (kind === 'ANMF') { frames++; milliseconds += data.readUIntLE(offset + 20, 3); }
-    if (kind === 'ANIM') loop = data.readUInt16LE(offset + 12);
-    offset += 8 + length + (length % 2);
+// Verify MP4 delivery and fallback rather than pretending source clips are 4K.
+test('winter video layers load independently and never block navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route('**/winter-media/*.mp4*', route => route.abort());
+  await mockDesign(page, { trends: true });
+  await openDesign(page, 'home');
+  const nav = page.getByRole('navigation', { name: 'Основная навигация' });
+  const create = nav.getByRole('button', { name: 'Создать' });
+  await expect(create.locator('video')).toHaveAttribute('src', /winter-media\/crystal\.mp4/);
+  await expect(create.locator('video')).toHaveJSProperty('muted', true);
+  await expect(create.locator('video')).toHaveJSProperty('loop', true);
+  await expect(create.locator('video')).toHaveJSProperty('playsInline', true);
+  await expect(create.locator('.winter-motion')).toHaveAttribute('data-playing', 'false');
+  await expect(create).toHaveAttribute('data-winter-art', 'ready');
+  await create.click();
+  await expect(page).toHaveURL(/[?&]route=create(?:&|$)/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.winter-motion video')).toHaveCount(0);
+});
+
+test('all five user-supplied winter clips are shipped as MP4', () => {
+  for (const clip of ['snow', 'fir', 'crystal', 'frame1', 'frame2']) {
+    const data = readFileSync(new URL('../public/winter-media/' + clip + '.mp4', import.meta.url));
+    expect(data.toString('ascii', 4, 8)).toBe('ftyp');
+    expect(data.byteLength).toBeGreaterThan(10000);
   }
-  expect({ frames, milliseconds, loop }).toEqual({ frames: 150, milliseconds: 5000, loop: 0 });
 });

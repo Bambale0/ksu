@@ -2,6 +2,7 @@
 
 import { TrendCarousel } from "@/components/trend-carousel";
 import winterGoldCreate from "../app/winter-gold-create.webp";
+import { WinterMotion } from "./winter-motion";
 
 import { TrendPreviewMedia } from "@/components/trend-preview-media";
 
@@ -727,6 +728,7 @@ export function RoxySocialApp() {
 
   return (
     <div className="roxy-app">
+      <WinterMotion clip="snow" className="winter-motion-snow" />
       <RouteFeatureLoader
         route={route}
         trends={trends}
@@ -744,6 +746,7 @@ export function RoxySocialApp() {
         <button id="balance" className="balance-button" type="button" onClick={openPayments}>
           <span>Баланс</span><strong>{me ? `${compact(me.balance_rox)} ROX` : "—"}</strong>
         </button>
+        <WinterMotion clip="fir" className="winter-motion-fir" />
       </header>
 
       <main className="main-shell">
@@ -1182,6 +1185,7 @@ function BottomNav({ route, onNavigate }: { route: Route; onNavigate: (route: Ro
       {key === "create" ? <img ref={createArtRef} className="winter-gold-create-art" src={winterGoldCreate.src}
         alt="" aria-hidden="true" draggable={false} onLoad={() => setCreateArtReady(true)}
         onError={() => setCreateArtReady(false)} /> : null}
+      {key === "create" ? <WinterMotion clip="crystal" className="winter-motion-crystal" /> : null}
     </button>;
   return <nav className="bottom-nav roxy-nav-carousel" aria-label="Основная навигация">
     <div className="roxy-nav-track" data-roxy-nav-side="left" ref={leftTrack}>{menu.slice(0, 2).map(renderButton)}</div>

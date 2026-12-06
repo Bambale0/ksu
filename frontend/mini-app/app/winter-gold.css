@@ -103,7 +103,7 @@ body::after {
 
 /* The original single Create crystal contains the approved gold lettering.
    The real label and icon remain in the DOM and visible if the artwork fails.
-   The 150-frame light layer is transparent and does not touch the hit area. */
+   The native MP4 crystal is a separate cosmetic layer. */
 .bottom-nav.roxy-nav-carousel > button.central {
   min-height: 66px;
   padding: 1px 0;
@@ -138,7 +138,7 @@ body::after {
   height: 100%;
   margin: 0;
   border-radius: 0;
-  background: url("./winter-gold-create-light.webp") center / contain no-repeat;
+  background: none;
   animation: roxy-gold-crystal-light 5s ease-in-out infinite;
 }
 @keyframes roxy-gold-crystal-light { 0%,100% { opacity: .72; } 50% { opacity: 1; } }
@@ -176,7 +176,7 @@ body::after {
   .roxy-app > .winter-topbar::before,
   .bottom-nav.roxy-nav-carousel::before,
   .bottom-nav.roxy-nav-carousel > button.central::before { animation: none; }
-  /* Animated WebP cannot be paused by CSS; do not render it in reduced motion. */
+  /* Native video is independently removed in reduced motion. */
   .bottom-nav.roxy-nav-carousel > button.central::before { background-image: none; }
   .bottom-nav.roxy-nav-carousel > button.central:active > .winter-gold-create-art { transform: none; }
 }
@@ -184,4 +184,76 @@ body::after {
   .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > .winter-gold-create-art { opacity: 0; }
   .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > span,
   .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > small { opacity: 1; }
+}
+
+/* User-supplied H.264 video: static original art remains the fallback.
+   No pointer interception or extra layout. Black source background blends
+   into the dark UI; trend videos are clipped to the outer bezel. */
+.winter-motion {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+}
+.winter-motion[data-playing="true"] { opacity: 1; }
+.winter-motion > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.winter-motion-snow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  mix-blend-mode: screen;
+}
+.winter-motion-snow[data-playing="true"] { opacity: .46; }
+.winter-motion-snow > video { object-fit: cover; }
+body:has(.winter-motion-snow[data-playing="true"])::after { opacity: .23; }
+.winter-motion-fir {
+  top: var(--tg-safe-top);
+  right: max(8%, var(--tg-safe-right));
+  width: clamp(36px, 10vw, 72px);
+  height: var(--roxy-holiday-header-art);
+  mix-blend-mode: screen;
+}
+.winter-motion-fir[data-playing="true"] { opacity: .88; }
+.bottom-nav.roxy-nav-carousel > button.central > .winter-motion-crystal {
+  position: absolute;
+  inset: 0 0 16px;
+  width: auto;
+  height: auto;
+  display: block;
+  z-index: 3;
+  mix-blend-mode: screen;
+}
+.bottom-nav.roxy-nav-carousel > button.central:has(.winter-motion-crystal[data-playing="true"]) > .winter-gold-create-art { opacity: 0; }
+.bottom-nav.roxy-nav-carousel > button.central:has(.winter-motion-crystal[data-playing="true"]) > small { opacity: 1; position: relative; z-index: 4; }
+.bottom-nav.roxy-nav-carousel > button.central:has(.winter-motion-crystal[data-playing="true"]) > span:not(.winter-motion) { opacity: 0; }
+.bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > .winter-motion-crystal[data-playing="true"] { opacity: 1; }
+.winter-motion-frame {
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  padding: var(--winter-trend-inset);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  mix-blend-mode: screen;
+}
+.winter-motion-frame > video {
+  position: absolute;
+  inset: 0;
+  object-fit: fill;
+}
+.winter-motion-frame[data-playing="true"] { opacity: .92; }
+@supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+  .winter-motion-frame { display: none; }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .winter-motion { display: none !important; }
 }
