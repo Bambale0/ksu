@@ -1,6 +1,7 @@
 "use client";
 
 import { TrendCarousel } from "@/components/trend-carousel";
+import winterGoldCreate from "../app/winter-gold-create.webp";
 
 import { TrendPreviewMedia } from "@/components/trend-preview-media";
 
@@ -1153,6 +1154,12 @@ function BottomNav({ route, onNavigate }: { route: Route; onNavigate: (route: Ro
   const menu: Array<[Route, IconName, string, string?]> = [["home", "catalog", "Каталог", "catalog"], ["feed", "heart", "Лента"], ["create", "create", "Создать"], ["ai-chat", "comment", "ИИ ЧАТ"], ["partners", "share", "Партнёры"], ["profile", "profile", "Профиль"]];
   const leftTrack = useRef<HTMLDivElement>(null);
   const rightTrack = useRef<HTMLDivElement>(null);
+  const createArtRef = useRef<HTMLImageElement>(null);
+  const [createArtReady, setCreateArtReady] = useState(false);
+  useEffect(() => {
+    const artwork = createArtRef.current;
+    if (artwork?.complete && artwork.naturalWidth > 0) setCreateArtReady(true);
+  }, []);
   // A deep link or keyboard navigation must expose the selected destination
   // without moving the fixed Create button or scrolling the page itself.
   useEffect(() => {
@@ -1168,8 +1175,13 @@ function BottomNav({ route, onNavigate }: { route: Route; onNavigate: (route: Ro
   const renderButton = ([key, icon, label, customerRoute]: [Route, IconName, string, string?]) =>
     <button type="button" key={key} data-roxy-customer-route={customerRoute || key}
       className={`${route === key ? "active " : ""}${key === "create" ? "central" : ""}`}
-      onClick={() => onNavigate(key)} aria-current={route === key ? "page" : undefined}>
+      onClick={() => onNavigate(key)} aria-current={route === key ? "page" : undefined}
+      aria-label={key === "create" ? label : undefined}
+      data-winter-art={key === "create" && createArtReady ? "ready" : undefined}>
       <span><Icon name={icon}/></span><small>{label}</small>
+      {key === "create" ? <img ref={createArtRef} className="winter-gold-create-art" src={winterGoldCreate.src}
+        alt="" aria-hidden="true" draggable={false} onLoad={() => setCreateArtReady(true)}
+        onError={() => setCreateArtReady(false)} /> : null}
     </button>;
   return <nav className="bottom-nav roxy-nav-carousel" aria-label="Основная навигация">
     <div className="roxy-nav-track" data-roxy-nav-side="left" ref={leftTrack}>{menu.slice(0, 2).map(renderButton)}</div>

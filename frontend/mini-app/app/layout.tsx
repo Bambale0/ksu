@@ -17,6 +17,7 @@ import "./keyboard-ux.css";
 import "./standalone-tools.css";
 import "./action-polish.css";
 import "./responsive.css";
+import "./winter-gold.css";
 
 export const metadata: Metadata = {
   title: "ROXY · AI Creative Studio",

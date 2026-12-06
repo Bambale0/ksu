@@ -1,5 +1,7 @@
 ## Active Fix — approved ROXY winter artwork (2026-12-06)
 
+- Final reference supersedes the earlier violet draft: source-derived black/gold photographic decorations, original empty gold dock and separate crystal Create, 150-frame 5s light overlay. Native navigation remains live. See updated execution ledger. Exact-head tests, review, visual parity, and production confirmation pending.
+
 - Production #694 used substitute assets; the original six decorative images are now recovered and wired into existing CSS. Execution, evidence and verification plan: [ROXY approved winter artwork](docs/agents/EXECUTION/roxy-approved-winter-art-20261206.md). Exact-head CI, review, visual device verification and protected production deploy pending.
 
 ## Active Feature Execution — ROXY winter catalog and navigation (2026-12-06)

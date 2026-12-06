@@ -218,7 +218,7 @@ test('winter decoration is behind content, static with reduced motion and preser
     expect(decoration.snow).toContain('data:image/svg+xml');
     expect(decoration.pointerEvents).toBe('none');
     expect(decoration.animationName).toBe('none');
-    expect(decoration.garland).toContain('data:image/svg+xml');
+    expect(decoration.garland).toContain('winter-gold-garland');
     expect(decoration.garlandPointerEvents).toBe('none');
     expect(decoration.garlandAnimationName).toBe('none');
     expect(decoration.horizontalOverflow).toBe(false);

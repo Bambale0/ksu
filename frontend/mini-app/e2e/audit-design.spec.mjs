@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const model = {
@@ -308,23 +309,30 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
     // The approved artwork must actually be loaded by its rendered layer, not
     // merely present in the repository or replaced by a gradient.
+    const create = nav.getByRole('button', { name: 'Создать' });
+    await expect(create).toHaveAttribute('data-winter-art', 'ready');
+    await expect.poll(() => create.locator('.winter-gold-create-art').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
     const approvedArt = [
       [page.locator('body'), '::after', 'snow-field'],
-      [nav, '::after', 'winter-border'],
+      [header, '::before', 'fir'],
+      [header, null, 'snow'],
+      [header, '::after', 'garland'],
       [header.locator('.winter-header-fir'), null, 'garland'],
-      [header.locator('.brand .roxy-mark'), null, 'rx-ornament'],
+      [nav, null, 'nav'],
       [nav, '::before', 'garland'],
-      [nav.getByRole('button', { name: 'Создать' }), '::before', 'magic-halo'],
+      [nav, '::after', 'garland'],
+      [create, '::before', 'create-light'],
+      [photo, null, 'snow'],
       [photo, null, 'corner-left'],
       [photo, null, 'corner-right'],
-      [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'crystal-snow'],
+      [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'crystal'],
     ];
     for (const [layer, pseudo, name] of approvedArt) {
       const loaded = await layer.evaluate(async (node, { pseudo, name }) => {
         const background = getComputedStyle(node, pseudo).backgroundImage;
         const urls = Array.from(background.matchAll(/url\((?:"([^"]+)"|'([^']+)'|([^)]*))\)/g),
           match => match[1] || match[2] || match[3]);
-        const url = urls.find(candidate => candidate.includes('winter-approved-' + name));
+        const url = urls.find(candidate => candidate.includes('winter-gold-' + name));
         if (!url) return false;
         const image = new Image();
         image.src = url;
@@ -338,6 +346,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       [page.locator('body'), '::before'],
       [page.locator('body'), '::after'],
       [header.locator('.winter-header-fir'), null],
+      [header, '::before'],
       [header, '::after'],
       [nav, '::before'],
       [nav.getByRole('button', { name: 'Создать' }), '::before'],
@@ -356,6 +365,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     for (const [layer, pseudo] of layers) {
       await expect.poll(() => layer.evaluate(layerStyle, pseudo)).toEqual({ animation: 'none', pointerEvents: 'none' });
     }
+
+    await expect.poll(() => create.evaluate(node => getComputedStyle(node, '::before').backgroundImage)).toBe('none');
 
     // Chromium owns screenshot artifacts; both engines verify the same behavior.
     if (browserName === 'chromium') {
@@ -387,4 +398,20 @@ test('winter fir fits between the header controls with a long balance', async ({
     const balance = node.nextElementSibling.getBoundingClientRect();
     return firBounds.left >= brand.right && firBounds.right <= balance.left;
   })).toBe(true);
+});
+
+// Verify the shipped animated overlay, not a filename or marketing promise.
+test('approved golden Create light has 150 frames in a five-second loop', () => {
+  const data = readFileSync(new URL('../app/winter-gold-create-light.webp', import.meta.url));
+  expect(data.toString('ascii', 0, 4)).toBe('RIFF');
+  expect(data.toString('ascii', 8, 12)).toBe('WEBP');
+  let frames = 0, milliseconds = 0, loop = null;
+  for (let offset = 12; offset + 8 <= data.length;) {
+    const kind = data.toString('ascii', offset, offset + 4);
+    const length = data.readUInt32LE(offset + 4);
+    if (kind === 'ANMF') { frames++; milliseconds += data.readUIntLE(offset + 20, 3); }
+    if (kind === 'ANIM') loop = data.readUInt16LE(offset + 12);
+    offset += 8 + length + (length % 2);
+  }
+  expect({ frames, milliseconds, loop }).toEqual({ frames: 150, milliseconds: 5000, loop: 0 });
 });
