@@ -1151,7 +1151,31 @@ function WalletSheet({ me, onClose, onRefresh, showToast }: { me: Me | null; onC
 
 function BottomNav({ route, onNavigate }: { route: Route; onNavigate: (route: Route) => void }) {
   const menu: Array<[Route, IconName, string, string?]> = [["home", "catalog", "Каталог", "catalog"], ["feed", "heart", "Лента"], ["create", "create", "Создать"], ["ai-chat", "comment", "ИИ ЧАТ"], ["partners", "share", "Партнёры"], ["profile", "profile", "Профиль"]];
-  return <nav className="bottom-nav" aria-label="Основная навигация">{menu.map(([key, icon, label, customerRoute]) => <button type="button" key={key} data-roxy-customer-route={customerRoute || key} className={`${route === key ? "active " : ""}${key === "create" ? "central" : ""}`} onClick={() => onNavigate(key)} aria-current={route === key ? "page" : undefined}><span><Icon name={icon}/></span><small>{label}</small></button>)}</nav>;
+  const leftTrack = useRef<HTMLDivElement>(null);
+  const rightTrack = useRef<HTMLDivElement>(null);
+  // A deep link or keyboard navigation must expose the selected destination
+  // without moving the fixed Create button or scrolling the page itself.
+  useEffect(() => {
+    for (const track of [leftTrack.current, rightTrack.current]) {
+      const active = track?.querySelector<HTMLButtonElement>('[aria-current="page"]');
+      if (!track || !active) continue;
+      const frame = track.getBoundingClientRect();
+      const item = active.getBoundingClientRect();
+      if (item.left < frame.left) track.scrollLeft += item.left - frame.left;
+      else if (item.right > frame.right) track.scrollLeft += item.right - frame.right;
+    }
+  }, [route]);
+  const renderButton = ([key, icon, label, customerRoute]: [Route, IconName, string, string?]) =>
+    <button type="button" key={key} data-roxy-customer-route={customerRoute || key}
+      className={`${route === key ? "active " : ""}${key === "create" ? "central" : ""}`}
+      onClick={() => onNavigate(key)} aria-current={route === key ? "page" : undefined}>
+      <span><Icon name={icon}/></span><small>{label}</small>
+    </button>;
+  return <nav className="bottom-nav roxy-nav-carousel" aria-label="Основная навигация">
+    <div className="roxy-nav-track" data-roxy-nav-side="left" ref={leftTrack}>{menu.slice(0, 2).map(renderButton)}</div>
+    {menu.slice(2, 3).map(renderButton)}
+    <div className="roxy-nav-track" data-roxy-nav-side="right" ref={rightTrack}>{menu.slice(3).map(renderButton)}</div>
+  </nav>;
 }
 
 function SectionTitle({ kicker, title, action, onAction }: { kicker: string; title: string; action?: string; onAction?: () => void }) {

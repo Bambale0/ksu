@@ -75,33 +75,55 @@ test('creation shows its own instructions instead of CSS-generated generic copy'
 });
 
 async function expectCenteredCreate(nav) {
-  const geometry = await nav.evaluate(node => {
+  const center = async () => nav.evaluate(node => {
     const bounds = node.getBoundingClientRect();
     const create = node.querySelector('[data-roxy-customer-route="create"]');
     const icon = create.querySelector('span').getBoundingClientRect();
     const button = create.getBoundingClientRect();
     const mid = bounds.left + bounds.width / 2;
-    const items = [...node.querySelectorAll('button')].map(control => {
-      const rect = control.getBoundingClientRect();
-      return { left: rect.left, right: rect.right, width: rect.width, height: rect.height,
-        hittable: control.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)) };
-    });
     return { buttonOffset: Math.abs(button.left + button.width / 2 - mid),
-      iconOffset: Math.abs(icon.left + icon.width / 2 - mid),
-      items, left: bounds.left, right: bounds.right };
+      iconOffset: Math.abs(icon.left + icon.width / 2 - mid), x: button.x, width: button.width };
   });
-  expect(geometry.buttonOffset).toBeLessThanOrEqual(1);
-  expect(geometry.iconOffset).toBeLessThanOrEqual(1);
-  expect(geometry.items).toHaveLength(6);
-  for (const [index, item] of geometry.items.entries()) {
-    expect(item.width).toBeGreaterThanOrEqual(43.99);
-    expect(item.height).toBeGreaterThanOrEqual(43.99);
-    expect(item.hittable).toBe(true);
-    expect(item.left).toBeGreaterThanOrEqual(geometry.left - 1);
-    expect(item.right).toBeLessThanOrEqual(geometry.right + 1);
-    if (index) expect(item.left).toBeGreaterThanOrEqual(geometry.items[index - 1].right - 1);
+  const original = await center();
+  expect(original.buttonOffset).toBeLessThanOrEqual(1);
+  expect(original.iconOffset).toBeLessThanOrEqual(1);
+  await expect(nav.getByRole('button')).toHaveCount(6);
+  for (const button of await nav.getByRole('button').all()) {
+    // Overflow is intentional only in the side tracks. Prove each destination
+    // becomes fully visible, stays >=44px and is actually clickable.
+    await button.scrollIntoViewIfNeeded();
+    await expect.poll(() => button.evaluate(control => {
+      const rect = control.getBoundingClientRect();
+      const frame = control.closest('.roxy-nav-track')?.getBoundingClientRect()
+        || control.closest('nav').getBoundingClientRect();
+      return rect.width >= 43.99 && rect.height >= 43.99
+        && rect.left >= frame.left - 1 && rect.right <= frame.right + 1
+        && control.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    })).toBe(true);
+    expect(await center()).toEqual(original);
   }
 }
+
+test('mobile side carousel scrolls without moving Create or selecting a route', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockDesign(page);
+  await openDesign(page, 'home');
+  const nav = page.getByRole('navigation', { name: 'Основная навигация' });
+  const create = nav.getByRole('button', { name: 'Создать' });
+  const right = nav.locator('[data-roxy-nav-side="right"]');
+  const before = await create.boundingBox();
+  const url = page.url();
+  expect(await right.evaluate(node => node.scrollWidth - node.clientWidth)).toBeGreaterThan(0);
+  await right.evaluate(node => { node.scrollLeft = node.scrollWidth; });
+  await expect.poll(() => right.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+  expect(await create.boundingBox()).toEqual(before);
+  expect(page.url()).toBe(url);
+  await nav.getByRole('button', { name: 'Профиль' }).click();
+  await expect(page).toHaveURL(/[?&]route=profile(?:&|$)/);
+  await create.click();
+  await expect(page).toHaveURL(/[?&]route=create(?:&|$)/);
+});
 
 for (const width of [320, 390]) {
   test(`model names, prices and navigation remain legible at ${width}px`, async ({ page }) => {
@@ -264,14 +286,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       return {
         withinViewport: bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight,
         noPageOverflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) <= document.documentElement.clientWidth,
-        controls: Array.from(node.querySelectorAll('button'), (button) => {
-          const box = button.getBoundingClientRect();
-          return box.height >= 44 && box.width >= 44 &&
-            button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-        }),
+        sideTracks: node.querySelectorAll('.roxy-nav-track').length,
       };
     });
-    expect(points).toEqual({ withinViewport: true, noPageOverflow: true, controls: labels.map(() => true) });
+    expect(points).toEqual({ withinViewport: true, noPageOverflow: true, sideTracks: 2 });
+    await expectCenteredCreate(nav);
     await header.getByRole('button', { name: 'ROXY — главная' }).click({ trial: true });
     await header.locator('#balance').click({ trial: true });
 
@@ -290,6 +309,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     // The approved artwork must actually be loaded by its rendered layer, not
     // merely present in the repository or replaced by a gradient.
     const approvedArt = [
+      [page.locator('body'), '::after', 'snow-field'],
+      [nav, '::after', 'winter-border'],
       [header.locator('.winter-header-fir'), null, 'garland'],
       [header.locator('.brand .roxy-mark'), null, 'rx-ornament'],
       [nav, '::before', 'garland'],

@@ -66,10 +66,11 @@ body::after {
 }
 body::before { --snow-tile: 180px; --snow-duration: 22s; opacity: .46; }
 body::after {
-  --snow-tile: 112px;
-  --snow-duration: 39s;
+  --snow-tile: 320px;
+  --snow-duration: 29s;
+  background-image: url("./winter-approved-snow-field.webp");
   background-position: 71px 30px;
-  opacity: .27;
+  opacity: .62;
 }
 @keyframes roxy-winter-snow {
   to { transform: translateY(var(--snow-tile)); }
@@ -547,7 +548,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .bottom-nav > button { z-index: 1; }
 .bottom-nav::after {
   bottom: 1px;
-  background: linear-gradient(90deg, transparent, #7d68cd 35%, #c3a9f3 51%, #7d68cd 65%, transparent);
+  height: 12px;
+  border-radius: 0;
+  background:
+    url("./winter-approved-winter-border.webp") center bottom / min(100%, 260px) auto no-repeat,
+    linear-gradient(90deg, transparent, #7d68cd 35%, #c3a9f3 51%, #7d68cd 65%, transparent) center bottom / 100% 2px no-repeat;
+  /* Only the bottom frosted band is exposed, not the large gifts. */
 }
 
 @keyframes roxy-winter-nav-glint {
