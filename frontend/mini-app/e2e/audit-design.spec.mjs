@@ -167,7 +167,7 @@ test('partner transfer fields keep the product form styling and editable focus',
 
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`winter menu retains six routes at ${viewport.width}px`, async ({ page }, testInfo) => {
+  test(`winter menu retains six routes at ${viewport.width}px`, async ({ page, browserName }, testInfo) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockDesign(page);
@@ -194,16 +194,18 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       });
       expect(bounds.left).toBeGreaterThanOrEqual(-1);
       expect(bounds.right).toBeLessThanOrEqual(bounds.width + 1);
-      await testInfo.attach(`winter-${viewport.width}-${destination}`, {
-        body: await page.screenshot({ animations: 'disabled' }),
-        contentType: 'image/png',
-      });
+      if (browserName === 'chromium') {
+        await testInfo.attach(`winter-${viewport.width}-${destination}`, {
+          body: await page.screenshot({ animations: 'disabled' }),
+          contentType: 'image/png',
+        });
+      }
     }
   });
 }
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`winter decorations frame media and leave controls tappable at ${viewport.width}px`, async ({ page }, testInfo) => {
+  test(`winter decorations frame media and leave controls tappable at ${viewport.width}px`, async ({ page, browserName }, testInfo) => {
     await page.setViewportSize(viewport);
     await mockDesign(page, { trends: true });
     await openDesign(page, 'home');
@@ -277,9 +279,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect.poll(() => layer.evaluate(layerStyle, pseudo)).toEqual({ animation: 'none', pointerEvents: 'none' });
     }
 
-    const screenshot = testInfo.outputPath(`winter-catalog-${viewport.width}.png`);
-    await page.screenshot({ path: screenshot, animations: 'disabled', scale: 'css' });
-    await testInfo.attach(`winter-catalog-${viewport.width}`, { path: screenshot, contentType: 'image/png' });
+    // Chromium owns screenshot artifacts; both engines verify the same behavior.
+    if (browserName === 'chromium') {
+      const screenshot = testInfo.outputPath(`winter-catalog-${viewport.width}.png`);
+      await page.screenshot({ path: screenshot, animations: 'disabled', scale: 'css' });
+      await testInfo.attach(`winter-catalog-${viewport.width}`, { path: screenshot, contentType: 'image/png' });
+    }
 
     const videoMedia = video.locator('video');
     await videoMedia.scrollIntoViewIfNeeded();
