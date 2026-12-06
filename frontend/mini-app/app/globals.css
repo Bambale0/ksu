@@ -52,24 +52,30 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-/* One compositor-friendly snow layer, behind every interactive surface. */
-body::before {
+/* Both snow fields repeat at their translation distance and stay behind the shell. */
+body::before,
+body::after {
   content: "";
   position: fixed;
-  inset: -180px 0 0;
+  inset: calc(-1 * var(--snow-tile)) 0 0;
   z-index: -1;
   pointer-events: none;
   background: var(--winter-snow) repeat;
-  background-size: 180px 180px;
-  opacity: .46;
-  animation: roxy-winter-snow 22s linear infinite;
+  background-size: var(--snow-tile) var(--snow-tile);
+  animation: roxy-winter-snow var(--snow-duration) linear infinite;
+}
+body::before { --snow-tile: 180px; --snow-duration: 22s; opacity: .46; }
+body::after {
+  --snow-tile: 112px;
+  --snow-duration: 39s;
+  background-position: 71px 30px;
+  opacity: .27;
 }
 @keyframes roxy-winter-snow {
-  from { transform: translateY(0); }
-  to { transform: translateY(180px); }
+  to { transform: translateY(var(--snow-tile)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  body::before { animation: none; }
+  body::before, body::after { animation: none; }
 }
 button, input, textarea, select { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
@@ -98,6 +104,74 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   box-shadow: inset 0 -1px 0 rgba(10, 7, 21, .5), 0 4px 18px rgba(15, 8, 29, .32);
   backdrop-filter: blur(22px) saturate(130%);
 }
+
+/* The gap between the brand and balance owns the artwork. */
+.roxy-app > .topbar:has(> .brand > .roxy-mark)::before,
+.roxy-app > .topbar:has(> .brand > .roxy-mark)::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% + var(--tg-safe-top) / 2 - 14px);
+  width: min(440px, max(0px, calc(100% - 255px - var(--tg-safe-left) - var(--tg-safe-right))));
+  height: 28px;
+  margin-inline: auto;
+  pointer-events: none;
+}
+.roxy-app > .topbar:has(> .brand > .roxy-mark)::before {
+  background: url("./winter-fir.webp") center / contain no-repeat;
+  animation: roxy-winter-fir 12s ease-in-out infinite;
+}
+.roxy-app > .topbar:has(> .brand > .roxy-mark)::after {
+  top: 0;
+  width: 100%;
+  height: 10px;
+  background: var(--winter-garland) repeat-x top left / 144px 10px;
+  animation: roxy-winter-lights 6s ease-in-out infinite;
+}
+.roxy-app > .topbar:has(> .brand > .roxy-mark) {
+  background: linear-gradient(180deg, #261737, #110d22 74%);
+}
+.roxy-app > .topbar .brand > .roxy-mark {
+  position: relative;
+  overflow: visible;
+  border-radius: 50%;
+  border-color: #9babee;
+  background:
+    radial-gradient(ellipse at 34% 20%, #edf8ff 0%, #a1a0f4 9%, transparent 32%),
+    radial-gradient(ellipse at 72% 80%, #b42da6, transparent 46%),
+    radial-gradient(ellipse at 40% 42%, #5545b7, #261949 65%, #0c0b23);
+  box-shadow: inset 0 -3px 3px #1e123e, 0 1px 5px #090719, 0 0 10px #876be57a;
+}
+.roxy-app > .topbar .brand > .roxy-mark::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  inset-inline: 37%;
+  height: 5px;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(90deg, #744962, #ffe2aa 48%, #9d625f);
+  pointer-events: none;
+}
+.roxy-app > .topbar .brand > .roxy-mark > span {
+  color: #fff3ff;
+  background: none;
+  text-shadow: 0 1px 2px #251346;
+}
+@keyframes roxy-winter-fir {
+  0%, 100% { transform: rotate(-1deg); }
+  50% { transform: rotate(1deg); }
+}
+@keyframes roxy-winter-lights {
+  0%, 100% { opacity: .52; }
+  45% { opacity: 1; }
+  62% { opacity: .72; }
+  76% { opacity: .94; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roxy-app > .topbar:has(> .brand > .roxy-mark)::before,
+  .roxy-app > .topbar:has(> .brand > .roxy-mark)::after { animation: none; }
+}
+
 .brand {
   min-width: 0;
   min-height: 44px;
@@ -453,16 +527,47 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   min-height: 70px;
   margin-inline: auto;
   padding: 7px;
-  border: 1px solid var(--winter-frame);
+  border: 1px solid #9fa4ec;
   border-radius: 22px;
-  background: linear-gradient(165deg, #291e41, #141025 75%);
-  box-shadow: var(--winter-bevel), 0 0 22px rgba(140,90,255,.14);
+  background:
+    linear-gradient(132deg, #99bff983 0 1.5%, transparent 4% 96%, #aa8ae986 98%),
+    linear-gradient(238deg, #bfd9ff88 0 2%, transparent 4% 94%, #6779c995 98%),
+    linear-gradient(180deg, #8091d1 0, #404584 5px, #2d234e 11px, #161129 72%, #241a42 92%, #58468b);
+  box-shadow: inset 0 1px 0 #e0ecffbf, inset 0 -2px 0 #2d204d, 0 4px 0 #17112b, 0 9px 22px #080519bf, 0 0 20px #a088ff42;
   backdrop-filter: blur(22px) saturate(135%);
   display: grid;
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0,1fr);
   gap: 3px;
+}
+
+.bottom-nav::before,
+.bottom-nav::after {
+  content: "";
+  position: absolute;
+  inset-inline: 15px;
+  height: 3px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.bottom-nav::before {
+  top: 0;
+  background: linear-gradient(90deg, #9fb6ff, transparent 22%, #d7efff 45%, #e8c5ff 61%, transparent 83%, #9fb6ff);
+  box-shadow: 0 1px 5px #b1caff8c;
+  animation: roxy-winter-nav-glint 9s ease-in-out infinite;
+}
+.bottom-nav::after {
+  bottom: 1px;
+  background: linear-gradient(90deg, transparent, #7d68cd 35%, #c3a9f3 51%, #7d68cd 65%, transparent);
+}
+
+@keyframes roxy-winter-nav-glint {
+  0%, 100% { opacity: .66; transform: scaleX(.97); }
+  45% { opacity: 1; transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav::before { animation: none; }
 }
 .bottom-nav button { position: relative; min-width: 0; min-height: 54px; padding: 6px 2px; border: 0; border-radius: 16px; background: transparent; color: var(--muted); display: grid; place-items: center; align-content: center; gap: 3px; }
 .bottom-nav button > span { height: 23px; display: grid; place-items: center; }
@@ -473,6 +578,49 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .bottom-nav button.central { width: 100%; min-height: 56px; justify-self: center; align-self: center; color: #fff; }
 .bottom-nav button.central::after { display: none; }
 .bottom-nav button.central small { display: block; }
+
+/* Frost stays in the bezel. The inner aperture belongs to the thumbnail. */
+.winter-trend-frame {
+  --winter-trend-inset: 5px;
+  border: 1px solid #9ca2df;
+  background:
+    linear-gradient(137deg, #e0f5ff 0%, #91b6e9 4%, transparent 10%),
+    linear-gradient(226deg, #dacef8 0%, #8875c6 4%, transparent 10%),
+    linear-gradient(320deg, #a9dfff, transparent 12%),
+    linear-gradient(160deg, #4a5a96, #393164 55%, #8073b4 98%);
+  box-shadow: inset 0 1px 0 #ecf8ffd5, inset 0 -1px 0 #211642, 0 5px 13px #0a0719a8;
+}
+.winter-trend-frame .winter-trend-media {
+  position: absolute;
+  inset: var(--winter-trend-inset);
+  width: calc(100% - 2 * var(--winter-trend-inset));
+  height: calc(100% - 2 * var(--winter-trend-inset));
+  border-radius: var(--winter-trend-aperture, 12px);
+  object-fit: cover;
+}
+.winter-trend-frame::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8%;
+  width: 28%;
+  height: 2px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, #f8f6ff 55%, #c7ecff 68%, transparent);
+  pointer-events: none;
+  opacity: .48;
+}
+.winter-trend-frame:nth-child(-n+2)::before {
+  animation: roxy-winter-frost 8s ease-in-out infinite;
+}
+.winter-trend-frame:nth-child(2)::before { animation-delay: -3s; }
+@keyframes roxy-winter-frost {
+  0%, 100% { transform: translateX(0); opacity: .24; }
+  48% { transform: translateX(200%); opacity: .95; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-trend-frame:nth-child(-n+2)::before { animation: none; }
+}
 
 .overlay { position: fixed; z-index: 120; inset: 0; display: grid; place-items: center; padding: max(14px,var(--tg-safe-top)) max(10px,var(--tg-safe-right)) max(14px,var(--tg-safe-bottom)) max(10px,var(--tg-safe-left)); }
 .overlay-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: rgba(2,2,5,.78); backdrop-filter: blur(10px); }

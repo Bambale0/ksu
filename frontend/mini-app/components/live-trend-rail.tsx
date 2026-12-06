@@ -177,10 +177,10 @@ export function LiveTrendRail({
         .live-trend-section .section-title h2 { margin:4px 0 0; font-size:25px; line-height:1; letter-spacing:-.04em; }
         .live-trend-rail { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(210px, 76vw); gap:12px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; padding:2px 2px 8px; scrollbar-width:none; }
         .live-trend-rail::-webkit-scrollbar { display:none; }
-        .live-trend-card { position:relative; min-height:280px; overflow:hidden; border:1px solid var(--winter-frame); border-radius:26px; background:#0b0910; color:#fff; scroll-snap-align:start; box-shadow:0 18px 42px rgba(0,0,0,.24); }
+        .live-trend-card { --winter-trend-aperture:20px; position:relative; min-height:280px; overflow:hidden; border-radius:26px; color:#fff; scroll-snap-align:start; }
         .live-trend-open { position:absolute; inset:0; width:100%; padding:0; border:0; background:transparent; color:inherit; text-align:left; }
-        .live-trend-media { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#0b0910; }
-        .live-trend-open::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.04) 28%,rgba(4,3,7,.86) 100%); pointer-events:none; }
+        .live-trend-media { background:#0b0910; }
+        .live-trend-open::after { content:""; position:absolute; inset:var(--winter-trend-inset); border-radius:20px; background:linear-gradient(180deg,rgba(0,0,0,.04) 28%,rgba(4,3,7,.86) 100%); pointer-events:none; }
         .live-trend-copy { position:absolute; z-index:2; left:15px; right:15px; bottom:15px; display:grid; gap:6px; }
         .live-trend-copy strong { font-size:18px; line-height:1.05; }
         .live-trend-copy small { color:rgba(255,255,255,.72); font-size:11px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
@@ -200,9 +200,9 @@ export function LiveTrendRail({
       </div> : null}
       {trends.length ? <TrendCarousel className="live-trend-rail" label="Актуальные тренды">
         {trends.map((trend) => (
-          <article className="live-trend-card" key={trend.id}>
+          <article className="live-trend-card winter-trend-frame" key={trend.id}>
             <button className="live-trend-open" type="button" onClick={() => { haptic("light"); window.location.assign(`/mini-app/trend/?id=${encodeURIComponent(trend.id)}`); }}>
-              {trend.preview_url ? <TrendPreviewMedia className="live-trend-media" mediaType={trend.media_type} url={trend.preview_url} thumbnailUrl={trend.preview_thumbnail_url} /> : null}
+              {trend.preview_url ? <TrendPreviewMedia className="live-trend-media winter-trend-media" mediaType={trend.media_type} url={trend.preview_url} thumbnailUrl={trend.preview_thumbnail_url} /> : null}
               <span className="live-trend-copy">
                 <strong>{trend.title}</strong>
                 {trend.description ? <small>{trend.description}</small> : null}
