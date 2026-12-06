@@ -74,6 +74,35 @@ test('creation shows its own instructions instead of CSS-generated generic copy'
   expect(await head.evaluate((node) => getComputedStyle(node, '::after').content)).not.toContain('Выберите действие');
 });
 
+async function expectCenteredCreate(nav) {
+  const geometry = await nav.evaluate(node => {
+    const bounds = node.getBoundingClientRect();
+    const create = node.querySelector('[data-roxy-customer-route="create"]');
+    const icon = create.querySelector('span').getBoundingClientRect();
+    const button = create.getBoundingClientRect();
+    const mid = bounds.left + bounds.width / 2;
+    const items = [...node.querySelectorAll('button')].map(control => {
+      const rect = control.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, width: rect.width, height: rect.height,
+        hittable: control.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)) };
+    });
+    return { buttonOffset: Math.abs(button.left + button.width / 2 - mid),
+      iconOffset: Math.abs(icon.left + icon.width / 2 - mid),
+      items, left: bounds.left, right: bounds.right };
+  });
+  expect(geometry.buttonOffset).toBeLessThanOrEqual(1);
+  expect(geometry.iconOffset).toBeLessThanOrEqual(1);
+  expect(geometry.items).toHaveLength(6);
+  for (const [index, item] of geometry.items.entries()) {
+    expect(item.width).toBeGreaterThanOrEqual(43.99);
+    expect(item.height).toBeGreaterThanOrEqual(43.99);
+    expect(item.hittable).toBe(true);
+    expect(item.left).toBeGreaterThanOrEqual(geometry.left - 1);
+    expect(item.right).toBeLessThanOrEqual(geometry.right + 1);
+    if (index) expect(item.left).toBeGreaterThanOrEqual(geometry.items[index - 1].right - 1);
+  }
+}
+
 for (const width of [320, 390]) {
   test(`model names, prices and navigation remain legible at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -85,6 +114,7 @@ for (const width of [320, 390]) {
     expect(titleSize.scroll).toBeLessThanOrEqual(titleSize.client + 1);
     const price = page.locator('.family-card .price-pill').first();
     expect(await price.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(11);
+    await expectCenteredCreate(page.locator('.bottom-nav'));
     const labels = page.locator('.bottom-nav button small');
     await expect(labels).toHaveCount(6);
     for (const label of await labels.all()) {
@@ -174,6 +204,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await openDesign(page, 'home');
     const nav = page.locator('.bottom-nav');
     await expect(nav.locator('button')).toHaveCount(6);
+    await expectCenteredCreate(nav);
     for (const [destination, route, selector] of [
       ['catalog', 'home', '#roxy-catalog-feature-hub'],
       ['create', 'create', '.create-screen'],
