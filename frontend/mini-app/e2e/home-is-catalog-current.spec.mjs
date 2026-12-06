@@ -197,25 +197,30 @@ test('structured video uploads lock edits and report upload errors', async ({ pa
 test('winter decoration is behind content, static with reduced motion and preserves responsive navigation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockHomeCatalog(page);
+  await page.route('**/telegram-web-app.js*', (route) => route.fulfill({ contentType: 'application/javascript', body: '' }));
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
-    await page.goto('/mini-app/?route=home');
+    await page.goto('/mini-app/?route=home', { waitUntil: 'domcontentloaded' });
     await expectCanonicalCatalog(page);
     const decoration = await page.evaluate(() => {
       const snow = getComputedStyle(document.body, '::before');
-      const header = getComputedStyle(document.querySelector('.topbar'));
+      const garland = getComputedStyle(document.querySelector('.winter-topbar'), '::after');
       return {
         snow: snow.backgroundImage,
         pointerEvents: snow.pointerEvents,
         animationName: snow.animationName,
-        garland: header.backgroundImage,
-        horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+        garland: garland.backgroundImage,
+        garlandPointerEvents: garland.pointerEvents,
+        garlandAnimationName: garland.animationName,
+        horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     });
     expect(decoration.snow).toContain('data:image/svg+xml');
     expect(decoration.pointerEvents).toBe('none');
     expect(decoration.animationName).toBe('none');
     expect(decoration.garland).toContain('data:image/svg+xml');
+    expect(decoration.garlandPointerEvents).toBe('none');
+    expect(decoration.garlandAnimationName).toBe('none');
     expect(decoration.horizontalOverflow).toBe(false);
     const create = page.locator('.bottom-nav button[data-roxy-customer-route="create"]');
     await expect(create).toBeVisible();
