@@ -1,3 +1,7 @@
+## Active Fix — approved ROXY winter artwork (2026-12-06)
+
+- Production #694 used substitute assets; the original six decorative images are now recovered and wired into existing CSS. Execution, evidence and verification plan: [ROXY approved winter artwork](docs/agents/EXECUTION/roxy-approved-winter-art-20261206.md). Exact-head CI, review, visual device verification and protected production deploy pending.
+
 ## Active Feature Execution — ROXY winter catalog and navigation (2026-12-06)
 
 - Baseline: main ca82588523a7411bbdeba4305a95728413583331, merged PR #693. At audit, production served 40cec1d82faf546d4ae27658230a8f7e7a3c4c24 and live, ready, and operational health returned HTTP 200. The normal #693 deploy was in progress.
