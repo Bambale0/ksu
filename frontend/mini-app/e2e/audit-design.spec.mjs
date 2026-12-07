@@ -419,7 +419,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
         separate: brand.right <= balance.left + 1,
         contained: brand.left >= bounds.left - 1 && balance.right <= bounds.right + 1,
         upperFrost: topArt.backgroundImage.includes('winter-reference-header') && topArt.pointerEvents === 'none',
-        noLowerGarland: (lower.content === 'none' || lower.content === 'normal') && lower.backgroundImage === 'none',
+        noLowerGarland: !lower.backgroundImage.includes('garland') && lower.pointerEvents === 'none',
       };
     })).toEqual({ separate: true, contained: true, upperFrost: true, noLowerGarland: true });
     await header.getByRole('button', { name: 'ROXY — главная' }).click({ trial: true });

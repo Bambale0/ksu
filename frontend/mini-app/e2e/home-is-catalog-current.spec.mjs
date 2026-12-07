@@ -231,16 +231,16 @@ test('winter decoration is behind content, static with reduced motion and preser
       const lower = getComputedStyle(header, '::after');
       return {
         far: await inspect(document.body, '::before', 'winter-premium-snow-far'),
-        near: await inspect(document.body, '::after', 'winter-premium-snow-near'),
-        frost: await inspect(header, '::before', 'winter-premium-frost'),
+        near: await inspect(document.body, '::after', 'winter-reference-snow'),
+        frost: await inspect(header, '::before', 'winter-reference-header'),
         noLowerGarland: (lower.content === 'none' || lower.content === 'normal') && lower.backgroundImage === 'none',
         noOldHeader: !header.querySelector('.winter-header-fir, .winter-motion-fir'),
         horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     });
     expect(decoration.far.background).toContain('winter-premium-snow-far');
-    expect(decoration.near.background).toContain('winter-premium-snow-near');
-    expect(decoration.frost.background).toContain('winter-premium-frost');
+    expect(decoration.near.background).toContain('winter-reference-snow');
+    expect(decoration.frost.background).toContain('winter-reference-header');
     expect(decoration.far.background).not.toBe(decoration.near.background);
     for (const layer of [decoration.far, decoration.near, decoration.frost]) {
       expect(layer.decoded).toBe(true);

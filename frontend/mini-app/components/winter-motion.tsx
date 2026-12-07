@@ -35,7 +35,7 @@ export function WinterMotion({ clip, className = "" }: { clip: WinterClip; class
   }, []);
   return <span ref={host} className={`winter-motion ${className}`} aria-hidden="true"
     data-winter-motion={clip} data-playing={active && playing ? "true" : "false"}>
-    {active ? <video src={`/mini-app/winter-media/${clip}.mp4?v=20261207`}
+    {active ? <video src={`/mini-app/winter-media/${clip}.mp4?v=20261207-reference300`}
       autoPlay muted loop playsInline preload="none" disablePictureInPicture
       tabIndex={-1} aria-hidden="true" onPlaying={() => setPlaying(true)}
       onPause={() => setPlaying(false)} onError={() => setPlaying(false)} /> : null}

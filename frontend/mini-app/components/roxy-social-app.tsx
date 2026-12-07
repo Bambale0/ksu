@@ -1179,7 +1179,7 @@ function BottomNav({ route, onNavigate }: { route: Route; onNavigate: (route: Ro
       aria-label={key === "create" ? label : undefined}
       data-winter-art={key === "create" && createArtReady ? "ready" : undefined}>
       <span><Icon name={icon}/></span><small>{label}</small>
-      {key === "create" ? <img ref={createArtRef} className="winter-gold-create-art" src="/mini-app/winter-media/premium-create.svg"
+      {key === "create" ? <img ref={createArtRef} className="winter-gold-create-art" src="/mini-app/winter-media/reference-create.webp"
         alt="" aria-hidden="true" draggable={false} onLoad={() => setCreateArtReady(true)}
         onError={() => setCreateArtReady(false)} /> : null}
       {key === "create" ? <WinterMotion clip="crystal" className="winter-motion-crystal" /> : null}
