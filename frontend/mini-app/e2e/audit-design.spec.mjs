@@ -490,9 +490,19 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
     const create = nav.getByRole('button', { name: 'Создать' });
     const art = create.locator('.winter-gold-create-art');
     const clip = create.locator('.winter-motion-crystal');
+    const clipVideo = clip.locator('video');
     await expect(create).toHaveAttribute('data-winter-art', 'ready');
     await expect.poll(() => art.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
-    await expect(clip.locator('video')).toHaveAttribute('src', /\/winter-media\/crystal\.mp4\?/);
+    await expect(clipVideo).toHaveAttribute('src', /\/winter-media\/crystal\.mp4\?/);
+    // Native WebKit media can bypass request interception. Freeze the element
+    // before driving events so playback cannot race the assertions below.
+    await clipVideo.evaluate(video => {
+      video.autoplay = false;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    });
+    await clipVideo.dispatchEvent('pause');
     await expect(clip).toHaveAttribute('data-playing', 'false');
     const getState = () => create.evaluate(node => ({
       bounds: node.getBoundingClientRect().toJSON(),
@@ -505,7 +515,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
     await expect(art).toHaveAttribute('src', '/mini-app/winter-media/reference-create.webp');
     const purple = await nav.evaluate(node => getComputedStyle(node.querySelector('button.active') || node.querySelector('.roxy-nav-track button')).color);
     expect(purple).not.toBe('rgb(255, 218, 132)');
-    await clip.locator('video').dispatchEvent('playing');
+    await clipVideo.dispatchEvent('playing');
     await expect(clip).toHaveAttribute('data-playing', 'true');
     expect(await getState()).toEqual(baseline);
     expect(await clip.evaluate(node => {
@@ -516,12 +526,12 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
         style.pointerEvents === 'none' && style.backgroundImage === 'none' &&
         style.clipPath !== 'none';
     })).toBe(true);
-    await clip.locator('video').dispatchEvent('pause');
+    await clipVideo.dispatchEvent('pause');
     await expect(clip).toHaveAttribute('data-playing', 'false');
     expect(await getState()).toEqual(baseline);
-    await clip.locator('video').dispatchEvent('playing');
+    await clipVideo.dispatchEvent('playing');
     await expect(clip).toHaveAttribute('data-playing', 'true');
-    await clip.locator('video').dispatchEvent('error');
+    await clipVideo.dispatchEvent('error');
     await expect(clip).toHaveAttribute('data-playing', 'false');
     expect(await getState()).toEqual(baseline);
     await expectCenteredCreate(nav);
