@@ -97,8 +97,10 @@ async function expectCenteredCreate(nav) {
       const rect = control.getBoundingClientRect();
       const frame = control.closest('.roxy-nav-track')?.getBoundingClientRect()
         || control.closest('nav').getBoundingClientRect();
+      const label = control.querySelector('small');
       return rect.width >= 43.99 && rect.height >= 43.99
         && rect.left >= frame.left - 1 && rect.right <= frame.right + 1
+        && label.scrollWidth <= label.clientWidth + 1
         && control.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     })).toBe(true);
     expect(await center()).toEqual(original);
@@ -126,7 +128,7 @@ test('mobile side carousel scrolls without moving Create or selecting a route', 
   await expect(page).toHaveURL(/[?&]route=create(?:&|$)/);
 });
 
-for (const width of [320, 390]) {
+for (const width of [320, 360, 390]) {
   test(`model names, prices and navigation remain legible at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await mockDesign(page);
