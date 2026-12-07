@@ -1,34 +1,37 @@
-/* Approved 2026 black/gold holiday artwork. Decorative pixels are separate
-   from actual controls and media; source art is versioned WebP, not a menu video. */
+/* ROXY premium winter: restrained violet glass, prismatic ice and depth.
+   Decorative layers are independent of real media and controls. */
 :root {
-  --winter-frame: rgba(215, 171, 83, .46);
-  --winter-surface: radial-gradient(ellipse at 90% 0%, #b18a4421, transparent 56%), linear-gradient(155deg, #211d18, #13171a 62%, #090e12);
-  --winter-bevel: inset 0 1px 0 #f4d99e24, inset 0 -2px 0 #02040680, 0 7px 20px #0006;
-  --winter-ice: #f5d894;
-  --winter-crystal: linear-gradient(145deg, #71859a, #27343e 50%, #181d21);
-  --roxy-holiday-header-art: clamp(62px, 19vw, 104px);
+  --winter-frame: rgba(192, 159, 255, .46);
+  --winter-surface: radial-gradient(ellipse at 90% 0%, #9b5cff24, transparent 56%), linear-gradient(155deg, #211831, #151124 62%, #0b0813);
+  --winter-bevel: inset 0 1px 0 #e4d1ff24, inset 0 -2px 0 #02040680, 0 7px 20px #0006;
+  --winter-ice: #e0caff;
+  --winter-crystal: linear-gradient(145deg, #9274d6, #37245f 50%, #19132c);
+  --roxy-holiday-header-art: clamp(26px, 8vw, 42px);
 }
 body {
-  background: radial-gradient(ellipse at 50% 0%, #b47d2822, transparent 32rem), linear-gradient(180deg,#131410,#070c10 70%,#080d10);
+  background: radial-gradient(ellipse at 50% 0%, #9b5cff30, transparent 32rem), linear-gradient(180deg,#140d20,#080711 70%,#090814);
 }
-body::before { opacity: .46; }
+/* Two sparse, independent crystal fields; no flat glyphs or oversized video flakes. */
+body::before {
+  --snow-tile: 360px;
+  --snow-duration: 44s;
+  background-image: url("./winter-premium-snow-far.svg");
+  opacity: .38;
+}
 body::after {
-  --snow-tile: 420px;
-  --snow-duration: 27s;
-  background-image: url("./winter-gold-snow-field.webp");
-  opacity: .82;
+  --snow-tile: 560px;
+  --snow-duration: 31s;
+  background-image: url("./winter-premium-snow-near.svg");
+  opacity: .68;
 }
-/* The fir occupies real layout space. On scrolling it leaves the viewport
-   while the existing control row stays sticky at its original height. */
+/* Compact upper frost accent reserves space; the brand/balance row stays sticky. */
 .roxy-app > .winter-topbar {
   top: calc(-1 * var(--roxy-holiday-header-art));
   padding-top: calc(12px + var(--tg-safe-top) + var(--roxy-holiday-header-art));
   padding-bottom: 12px;
-  background:
-    url("./winter-gold-snow.webp") center top calc(var(--tg-safe-top) + var(--roxy-holiday-header-art) - 5px) / 100% 14px no-repeat,
-    linear-gradient(180deg,#0b0c0d 0%,#101418 85%,#090c0e);
-  border-bottom: 1px solid #d5b46a80;
-  box-shadow: 0 3px 15px #b58b3828;
+  background: linear-gradient(180deg,#100c1b 0%,#151023 85%,#0b0813);
+  border-bottom: 1px solid #b784ff40;
+  box-shadow: 0 4px 20px #08051080, 0 1px 9px #9b5cff18;
 }
 .roxy-app > .winter-topbar::before {
   content: "";
@@ -37,128 +40,136 @@ body::after {
   left: 0;
   right: 0;
   height: var(--roxy-holiday-header-art);
-  background: url("./winter-gold-fir.webp") center / min(100%, 700px) 100% no-repeat;
+  background: url("./winter-premium-frost.svg") center top / min(100%, 720px) 100% no-repeat;
   pointer-events: none;
   animation: roxy-gold-fir 8s ease-in-out infinite;
 }
 @keyframes roxy-gold-fir { 0%,100% { opacity: .88; } 50% { opacity: 1; } }
-.roxy-app > .winter-topbar::after {
-  inset: auto 0 0;
-  height: 12px;
-  background: url("./winter-gold-garland.webp") center bottom / auto 12px repeat-x;
-}
-.winter-header-fir {
-  height: 26px;
-  background: url("./winter-gold-garland.webp") center / contain no-repeat;
-}
 .roxy-app > .winter-topbar .brand > .roxy-mark {
   border-radius: 12px;
-  border-color: #dfc27c72;
-  background: radial-gradient(ellipse at 40% 15%,#f7d99b2b,transparent 58%),linear-gradient(140deg,#1d2022,#0c1012);
-  box-shadow: inset 0 1px #f7d9a330, 0 0 12px #dca85524;
+  border-color: #b784ff72;
+  background: radial-gradient(ellipse at 40% 15%,#d4b5ff2b,transparent 58%),linear-gradient(140deg,#221735,#110c1d);
+  box-shadow: inset 0 1px #e1caff30, 0 0 12px #9b5cff30;
 }
 .roxy-app > .winter-topbar .brand > .roxy-mark > span {
   visibility: visible;
-  color: #f8dba0;
+  color: #ead8ff;
   background: none;
-  text-shadow: 0 0 7px #d6aa5580;
+  text-shadow: 0 0 7px #b784ff80;
 }
-.roxy-app > .winter-topbar .brand-copy strong { color: #f6d79a; }
-.roxy-app > .winter-topbar .balance-button { border-color: #d7b26c72; }
-.roxy-app > .winter-topbar .balance-button strong { color: #f7dba4; }
+.roxy-app > .winter-topbar .brand-copy strong { color: #e4ceff; }
+.roxy-app > .winter-topbar .balance-button { border-color: #b784ff72; }
+.roxy-app > .winter-topbar .balance-button strong { color: #e7d5ff; }
 
-/* Use the original empty dock, not a rasterized image of menu items. */
+/* A restrained glass dock. The native routes and side carousels are unchanged. */
 .bottom-nav.roxy-nav-carousel {
   --roxy-create-slot: clamp(80px, 24vw, 124px);
   min-height: 84px;
   padding: 9px 8px 7px;
-  border: 0;
-  background: url("./winter-gold-nav.webp") center / 100% 100% no-repeat;
-  box-shadow: 0 9px 24px #0008, 0 0 20px #f0c26214;
+  border: 1px solid #a68ae36b;
+  background: linear-gradient(160deg,#2b2140f5,#131020f7 44%,#0c0914fa);
+  box-shadow: inset 0 1px #e2d5ff22, inset 0 -1px #8f6fd247, 0 9px 26px #0009, 0 0 16px #9b5cff1b;
   backdrop-filter: blur(12px);
 }
 .bottom-nav.roxy-nav-carousel::before {
-  top: 5px;
-  height: 14px;
-  inset-inline: 8px;
-  background: url("./winter-gold-garland.webp") center / 100% 100% no-repeat;
+  top: 0;
+  height: 9px;
+  inset-inline: 10px;
+  background: url("./winter-premium-frost.svg") center top / min(100%, 520px) 100% no-repeat;
   box-shadow: none;
   animation: roxy-gold-dock-lights 6s ease-in-out infinite;
 }
 @keyframes roxy-gold-dock-lights { 0%,100% { opacity: .45; } 45% { opacity: .95; } 66% { opacity: .65; } }
 .bottom-nav.roxy-nav-carousel::after {
-  height: 10px;
+  height: 1px;
   bottom: 1px;
-  background: url("./winter-gold-garland.webp") center / 100% 100% no-repeat;
-  opacity: .62;
+  background: linear-gradient(90deg,transparent,#a88be180 37%,#e0caffb0 50%,#a88be180 63%,transparent);
+  opacity: .64;
 }
-.roxy-nav-carousel .roxy-nav-track > button { color: #d1d1c9; }
+.roxy-nav-carousel .roxy-nav-track > button { color: #d1c6e2; }
 .roxy-nav-carousel .roxy-nav-track > button.active {
-  color: #ffe4a9;
-  background: linear-gradient(155deg,#d9af6338,#82622e17);
-  box-shadow: inset 0 0 0 1px #d7ad6266, 0 0 12px #dfb36019;
+  color: #f0e2ff;
+  background: linear-gradient(155deg,#9b5cff38,#6e35bd17);
+  box-shadow: inset 0 0 0 1px #b784ff66, 0 0 12px #9b5cff29;
 }
-.roxy-nav-carousel .roxy-nav-track > button.active > span { color: #ffda84; }
-.roxy-nav-carousel .roxy-nav-track > button.active::after { background: linear-gradient(90deg,#ba8540,#fff0b0,#c39749); }
+.roxy-nav-carousel .roxy-nav-track > button.active > span { color: #d9b8ff; }
+.roxy-nav-carousel .roxy-nav-track > button.active::after { background: linear-gradient(90deg,#9b5cff,#f1dbff,#b784ff); }
 
-/* The original single Create crystal contains the approved gold lettering.
-   The real label and icon remain in the DOM and visible if the artwork fails.
-   The native MP4 crystal is a separate cosmetic layer. */
+/* The faceted gem is decorative; the HTML label is always legible.
+   The original native video is only a small clipped light accent. */
 .bottom-nav.roxy-nav-carousel > button.central {
   min-height: 66px;
   padding: 1px 0;
   z-index: 3;
 }
-.bottom-nav.roxy-nav-carousel > button.central > span {
+.bottom-nav.roxy-nav-carousel > button.central > span:not(.winter-motion) {
   width: 44px;
   height: 44px;
   border-radius: 18px;
-  color: #fff0bc;
+  color: #f3e7ff;
   background: var(--winter-crystal);
-  box-shadow: inset 0 1px 1px #fff7c77f, 0 0 13px #d9b86642;
+  box-shadow: inset 0 1px 1px #f1e4ff7f, 0 0 13px #b784ff42;
 }
-.bottom-nav.roxy-nav-carousel > button.central small { color: #fce4a9; }
+.bottom-nav.roxy-nav-carousel > button.central small { color: #efe0ff; }
 .winter-gold-create-art {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 50%;
+  width: 62px;
+  height: calc(100% - 17px);
+  transform: translateX(-50%);
   object-fit: contain;
   z-index: 1;
   opacity: 0;
   pointer-events: none;
 }
 .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > .winter-gold-create-art { opacity: 1; }
-.bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > span,
-.bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > small { opacity: 0; }
+.bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > span:not(.winter-motion) { opacity: 0; }
+.bottom-nav.roxy-nav-carousel > button.central > small { position: relative; z-index: 3; opacity: 1; }
 .bottom-nav.roxy-nav-carousel > button.central::before {
-  z-index: 2;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  z-index: 0;
+  inset: 5% 2%;
+  width: auto;
+  height: auto;
   margin: 0;
-  border-radius: 0;
-  background: none;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #b784ff66 0%, #9b5cff26 45%, transparent 72%);
+  pointer-events: none;
   animation: roxy-gold-crystal-light 5s ease-in-out infinite;
 }
-@keyframes roxy-gold-crystal-light { 0%,100% { opacity: .72; } 50% { opacity: 1; } }
-.bottom-nav.roxy-nav-carousel > button.central:active > .winter-gold-create-art { transform: scale(.97); }
+@keyframes roxy-gold-crystal-light { 0%,100% { opacity: .46; transform: scale(.96); } 50% { opacity: .85; transform: scale(1.02); } }
+.bottom-nav.roxy-nav-carousel > button.central:active > .winter-gold-create-art { transform: translateX(-50%) scale(.97); }
 
-/* The original snow, corners and gold rim remain in the 10px bezel only. */
+/* Prismatic bevel: two detailed corners, narrow frost line and subtle depth.
+   All decoration stays in the bezel, never on top of customer media. */
 .winter-trend-frame {
-  --winter-trend-inset: 10px;
-  border-color: #b99758;
+  --winter-trend-inset: 8px;
+  border-color: #a68ae380;
   background:
-    url("./winter-gold-snow.webp") center top / 100% 10px no-repeat,
-    url("./winter-gold-corner-left.webp") left top / 64px 50px no-repeat,
-    url("./winter-gold-corner-right.webp") right top / 64px 50px no-repeat,
-    linear-gradient(155deg,#d4bd86,#4e493b 30%,#222c32 72%,#80673a);
-  box-shadow: inset 0 1px #f9f4d8c0, inset 0 -1px #3a2f1e, 0 5px 15px #0008;
+    url("./winter-premium-frost.svg") center top / 100% 9px no-repeat,
+    url("./winter-premium-corner-left.svg") left top / 46px 46px no-repeat,
+    url("./winter-premium-corner-right.svg") right top / 46px 46px no-repeat,
+    linear-gradient(145deg,#c5b2ef 0%,#7455aa 12%,#302347 40%,#251c39 72%,#6b4c9f 100%);
+  box-shadow: inset 0 1px #eee0ff80, inset 0 -1px #0e0919, 0 4px 14px #0007, 0 0 9px #a88be11c;
 }
-.winter-trend-frame::before { background: linear-gradient(90deg,transparent,#fff0bf 55%,#fff 68%,transparent); }
-.live-trend-section .section-title h2::after { background: url("./winter-gold-crystal.webp") center / contain no-repeat; }
+.winter-trend-frame::before { background: linear-gradient(90deg,transparent,#ecdbff 55%,#fff 68%,transparent); }
+.live-trend-section .section-title h2::after {
+  background: url("./winter-premium-crystal.svg") center / contain no-repeat;
+}
+.winter-trend-frame .live-trend-edit,
+.winter-trend-frame .live-trend-delete {
+  min-height: 44px;
+  height: 44px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  border: 1px solid #c1a8ff66;
+  background: #171122e8;
+  color: #f0e5ff;
+  font-weight: 760;
+}
+.winter-trend-frame .live-trend-delete { color: #ffd2e1; border-color: #ff91b65c; }
 .roxy-app .section-title h2,
-.roxy-app .template-rail h3 { color: #f1d295; }
+.roxy-app .template-rail h3 { color: #e3ceff; }
 @media (max-width: 390px) {
   .bottom-nav.roxy-nav-carousel { padding-inline: 5px; }
 }
@@ -166,11 +177,11 @@ body::after {
   .bottom-nav.roxy-nav-carousel { --roxy-create-slot: 80px; padding-inline: 4px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  :root { --roxy-holiday-header-art: 28px; }
+  :root { --roxy-holiday-header-art: 18px; }
   .roxy-app > .winter-topbar { padding-top: calc(6px + var(--tg-safe-top) + var(--roxy-holiday-header-art)); padding-bottom: 6px; }
   .bottom-nav.roxy-nav-carousel { min-height: 62px; padding-block: 4px; }
   .bottom-nav.roxy-nav-carousel > button.central { min-height: 48px; }
-  .bottom-nav.roxy-nav-carousel > button.central > span { width: 28px; height: 28px; }
+  .bottom-nav.roxy-nav-carousel > button.central > span:not(.winter-motion) { width: 28px; height: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .roxy-app > .winter-topbar::before,
@@ -178,11 +189,11 @@ body::after {
   .bottom-nav.roxy-nav-carousel > button.central::before { animation: none; }
   /* Native video is independently removed in reduced motion. */
   .bottom-nav.roxy-nav-carousel > button.central::before { background-image: none; }
-  .bottom-nav.roxy-nav-carousel > button.central:active > .winter-gold-create-art { transform: none; }
+  .bottom-nav.roxy-nav-carousel > button.central:active > .winter-gold-create-art { transform: translateX(-50%); }
 }
 @media (forced-colors: active) {
   .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > .winter-gold-create-art { opacity: 0; }
-  .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > span,
+  .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > span:not(.winter-motion),
   .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > small { opacity: 1; }
 }
 
@@ -203,6 +214,8 @@ body::after {
   height: 100%;
   object-fit: contain;
   pointer-events: none;
+  /* Only decorative clips are tinted, never customer photos or previews. */
+  filter: grayscale(1) sepia(.65) hue-rotate(235deg) saturate(1.7);
 }
 .winter-motion-snow {
   position: fixed;
@@ -210,30 +223,24 @@ body::after {
   z-index: -1;
   mix-blend-mode: screen;
 }
-.winter-motion-snow[data-playing="true"] { opacity: .46; }
+.winter-motion-snow[data-playing="true"] { opacity: .07; }
 .winter-motion-snow > video { object-fit: cover; }
-body:has(.winter-motion-snow[data-playing="true"])::after { opacity: .23; }
-.winter-motion-fir {
-  top: var(--tg-safe-top);
-  right: max(8%, var(--tg-safe-right));
-  width: clamp(36px, 10vw, 72px);
-  height: var(--roxy-holiday-header-art);
-  mix-blend-mode: screen;
-}
-.winter-motion-fir[data-playing="true"] { opacity: .88; }
+body:has(.winter-motion-snow[data-playing="true"])::after { opacity: .62; }
 .bottom-nav.roxy-nav-carousel > button.central > .winter-motion-crystal {
   position: absolute;
-  inset: 0 0 16px;
+  /* The portrait clip is only a light reflection above the original lettering. */
+  inset: 9% 29% 56%;
   width: auto;
   height: auto;
   display: block;
-  z-index: 3;
+  z-index: 2;
+  background: none;
+  box-shadow: none;
+  clip-path: ellipse(49% 47% at 50% 50%);
   mix-blend-mode: screen;
 }
-.bottom-nav.roxy-nav-carousel > button.central:has(.winter-motion-crystal[data-playing="true"]) > .winter-gold-create-art { opacity: 0; }
-.bottom-nav.roxy-nav-carousel > button.central:has(.winter-motion-crystal[data-playing="true"]) > small { opacity: 1; position: relative; z-index: 4; }
-.bottom-nav.roxy-nav-carousel > button.central:has(.winter-motion-crystal[data-playing="true"]) > span:not(.winter-motion) { opacity: 0; }
-.bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > .winter-motion-crystal[data-playing="true"] { opacity: 1; }
+.bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > .winter-motion-crystal[data-playing="true"] { opacity: .28; }
+.bottom-nav.roxy-nav-carousel > button.central:not([data-winter-art="ready"]) > .winter-motion-crystal { opacity: 0; }
 .winter-motion-frame {
   inset: 0;
   z-index: 3;
@@ -250,7 +257,7 @@ body:has(.winter-motion-snow[data-playing="true"])::after { opacity: .23; }
   inset: 0;
   object-fit: fill;
 }
-.winter-motion-frame[data-playing="true"] { opacity: .92; }
+.winter-motion-frame[data-playing="true"] { opacity: .34; }
 @supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
   .winter-motion-frame { display: none; }
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { TrendCarousel } from "@/components/trend-carousel";
-import winterGoldCreate from "../app/winter-gold-create.webp";
 import { WinterMotion } from "./winter-motion";
 
 import { TrendPreviewMedia } from "@/components/trend-preview-media";
@@ -742,11 +741,9 @@ export function RoxySocialApp() {
           <RoxyMark />
           <span className="brand-copy"><strong>ROXY</strong><small>Студия творчества</small></span>
         </button>
-        <span className="winter-header-fir" aria-hidden="true" />
         <button id="balance" className="balance-button" type="button" onClick={openPayments}>
           <span>Баланс</span><strong>{me ? `${compact(me.balance_rox)} ROX` : "—"}</strong>
         </button>
-        <WinterMotion clip="fir" className="winter-motion-fir" />
       </header>
 
       <main className="main-shell">
@@ -1182,7 +1179,7 @@ function BottomNav({ route, onNavigate }: { route: Route; onNavigate: (route: Ro
       aria-label={key === "create" ? label : undefined}
       data-winter-art={key === "create" && createArtReady ? "ready" : undefined}>
       <span><Icon name={icon}/></span><small>{label}</small>
-      {key === "create" ? <img ref={createArtRef} className="winter-gold-create-art" src={winterGoldCreate.src}
+      {key === "create" ? <img ref={createArtRef} className="winter-gold-create-art" src="/mini-app/winter-media/premium-create.svg"
         alt="" aria-hidden="true" draggable={false} onLoad={() => setCreateArtReady(true)}
         onError={() => setCreateArtReady(false)} /> : null}
       {key === "create" ? <WinterMotion clip="crystal" className="winter-motion-crystal" /> : null}

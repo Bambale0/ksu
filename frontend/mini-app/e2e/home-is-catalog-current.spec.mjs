@@ -202,25 +202,56 @@ test('winter decoration is behind content, static with reduced motion and preser
     await page.setViewportSize(viewport);
     await page.goto('/mini-app/?route=home', { waitUntil: 'domcontentloaded' });
     await expectCanonicalCatalog(page);
-    const decoration = await page.evaluate(() => {
-      const snow = getComputedStyle(document.body, '::before');
-      const garland = getComputedStyle(document.querySelector('.winter-topbar'), '::after');
+    // The approved premium theme replaces inline snow and the lower garland.
+    // Verify both exported snow assets and the upper frost actually decode,
+    // while preserving non-interactive, static decorations and navigation.
+    const decoration = await page.evaluate(async () => {
+      const header = document.querySelector('.winter-topbar');
+      const inspect = async (node, pseudo, asset) => {
+        const style = getComputedStyle(node, pseudo);
+        const background = style.backgroundImage;
+        const urls = Array.from(background.matchAll(/url\((?:"([^"]+)"|'([^']+)'|([^)]*))\)/g),
+          match => match[1] || match[2] || match[3]);
+        const url = urls.find(candidate => candidate.includes(asset));
+        const result = {
+          background, pointerEvents: style.pointerEvents,
+          animationName: style.animationName, zIndex: style.zIndex,
+          decoded: false,
+        };
+        if (url && new URL(url, location.href).origin === location.origin) {
+          const image = new Image();
+          image.src = url;
+          try {
+            await image.decode();
+            result.decoded = image.naturalWidth > 0 && image.naturalHeight > 0;
+          } catch { /* Missing or invalid exported asset must fail the assertion. */ }
+        }
+        return result;
+      };
+      const lower = getComputedStyle(header, '::after');
       return {
-        snow: snow.backgroundImage,
-        pointerEvents: snow.pointerEvents,
-        animationName: snow.animationName,
-        garland: garland.backgroundImage,
-        garlandPointerEvents: garland.pointerEvents,
-        garlandAnimationName: garland.animationName,
+        far: await inspect(document.body, '::before', 'winter-premium-snow-far'),
+        near: await inspect(document.body, '::after', 'winter-premium-snow-near'),
+        frost: await inspect(header, '::before', 'winter-premium-frost'),
+        noLowerGarland: (lower.content === 'none' || lower.content === 'normal') && lower.backgroundImage === 'none',
+        noOldHeader: !header.querySelector('.winter-header-fir, .winter-motion-fir'),
         horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     });
-    expect(decoration.snow).toContain('data:image/svg+xml');
-    expect(decoration.pointerEvents).toBe('none');
-    expect(decoration.animationName).toBe('none');
-    expect(decoration.garland).toContain('winter-gold-garland');
-    expect(decoration.garlandPointerEvents).toBe('none');
-    expect(decoration.garlandAnimationName).toBe('none');
+    expect(decoration.far.background).toContain('winter-premium-snow-far');
+    expect(decoration.near.background).toContain('winter-premium-snow-near');
+    expect(decoration.frost.background).toContain('winter-premium-frost');
+    expect(decoration.far.background).not.toBe(decoration.near.background);
+    for (const layer of [decoration.far, decoration.near, decoration.frost]) {
+      expect(layer.decoded).toBe(true);
+      expect(layer.pointerEvents).toBe('none');
+      expect(layer.animationName).toBe('none');
+    }
+    for (const layer of [decoration.far, decoration.near]) {
+      expect(Number(layer.zIndex)).toBeLessThan(0);
+    }
+    expect(decoration.noLowerGarland).toBe(true);
+    expect(decoration.noOldHeader).toBe(true);
     expect(decoration.horizontalOverflow).toBe(false);
     const create = page.locator('.bottom-nav button[data-roxy-customer-route="create"]');
     await expect(create).toBeVisible();
