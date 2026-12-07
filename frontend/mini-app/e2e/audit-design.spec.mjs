@@ -314,24 +314,41 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const create = nav.getByRole('button', { name: 'Создать' });
     await expect(create).toHaveAttribute('data-winter-art', 'ready');
     await expect.poll(() => create.locator('.winter-gold-create-art').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    // The latest art direction supersedes the old garland/fir design.
+    const chrome = await page.evaluate(() => {
+      const header = document.querySelector('.winter-topbar');
+      const nav = document.querySelector('.roxy-nav-carousel');
+      return {
+        oldHeader: !!header.querySelector('.winter-header-fir, .winter-motion-fir'),
+        header: getComputedStyle(header).backgroundImage,
+        headerArt: getComputedStyle(header, '::before').backgroundImage,
+        dock: getComputedStyle(nav).backgroundImage,
+        dockTop: getComputedStyle(nav, '::before').backgroundImage,
+        near: getComputedStyle(document.body, '::after').backgroundImage,
+        far: getComputedStyle(document.body, '::before').backgroundImage,
+      };
+    });
+    expect(chrome.oldHeader).toBe(false);
+    for (const layer of [chrome.header, chrome.headerArt, chrome.dock, chrome.dockTop, chrome.near, chrome.far]) {
+      expect(layer).not.toMatch(/winter-(gold|approved)-(fir|garland|nav|snow-field)/);
+    }
+    expect(chrome.near).not.toBe(chrome.far);
     const approvedArt = [
-      [page.locator('body'), '::after', 'snow-field'],
-      [header, '::before', 'fir'],
-      [header, null, 'snow'],
-      [nav, null, 'nav'],
-      [nav, '::before', 'garland'],
-      [nav, '::after', 'garland'],
-      [photo, null, 'snow'],
-      [photo, null, 'corner-left'],
-      [photo, null, 'corner-right'],
-      [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'crystal'],
+      [page.locator('body'), '::before', 'winter-premium-snow-far'],
+      [page.locator('body'), '::after', 'winter-premium-snow-near'],
+      [header, '::before', 'winter-premium-frost'],
+      [nav, '::before', 'winter-premium-frost'],
+      [photo, null, 'winter-premium-frost'],
+      [photo, null, 'winter-premium-corner-left'],
+      [photo, null, 'winter-premium-corner-right'],
+      [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'premium-create'],
     ];
     for (const [layer, pseudo, name] of approvedArt) {
       const loaded = await layer.evaluate(async (node, { pseudo, name }) => {
         const background = getComputedStyle(node, pseudo).backgroundImage;
         const urls = Array.from(background.matchAll(/url\((?:"([^"]+)"|'([^']+)'|([^)]*))\)/g),
           match => match[1] || match[2] || match[3]);
-        const url = urls.find(candidate => candidate.includes('winter-gold-' + name));
+        const url = urls.find(candidate => candidate.includes(name));
         if (!url) return false;
         const image = new Image();
         image.src = url;
@@ -382,7 +399,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
 
 for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 414, height: 896 }, { width: 1440, height: 900 }]) {
-  test(`winter header keeps only upper fir and clear controls at ${viewport.width}px`, async ({ page }) => {
+  test(`winter header keeps only upper frost and clear controls at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockDesign(page, { balance: '123456789.00' });
@@ -398,10 +415,10 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
       return {
         separate: brand.right <= balance.left + 1,
         contained: brand.left >= bounds.left - 1 && balance.right <= bounds.right + 1,
-        upperFir: topArt.backgroundImage.includes('winter-gold-fir') && topArt.pointerEvents === 'none',
+        upperFrost: topArt.backgroundImage.includes('winter-premium-frost') && topArt.pointerEvents === 'none',
         noLowerGarland: (lower.content === 'none' || lower.content === 'normal') && lower.backgroundImage === 'none',
       };
-    })).toEqual({ separate: true, contained: true, upperFir: true, noLowerGarland: true });
+    })).toEqual({ separate: true, contained: true, upperFrost: true, noLowerGarland: true });
     await header.getByRole('button', { name: 'ROXY — главная' }).click({ trial: true });
     await header.locator('#balance').click({ trial: true });
   });
@@ -452,6 +469,8 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
     }));
     const baseline = await getState();
     expect(baseline.art).toBe('1');
+    expect(baseline.label).toBe('1');
+    await expect(art).toHaveAttribute('src', '/mini-app/winter-media/premium-create.svg');
     const purple = await nav.evaluate(node => getComputedStyle(node.querySelector('button.active') || node.querySelector('.roxy-nav-track button')).color);
     expect(purple).not.toBe('rgb(255, 218, 132)');
     await clip.locator('video').dispatchEvent('playing');
