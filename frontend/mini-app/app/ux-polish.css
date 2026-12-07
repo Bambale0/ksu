@@ -29,6 +29,84 @@
   border-radius: 24px;
 }
 
+/* Native, independent side carousels keep Create at the precise midpoint
+   while larger touch targets remain available on narrow phones. A swipe
+   scrolls only its side; route changes still require a button activation. */
+.bottom-nav.roxy-nav-carousel {
+  --roxy-create-slot: clamp(62px, 19vw, 88px);
+  grid-template-columns: minmax(0, 1fr) var(--roxy-create-slot) minmax(0, 1fr);
+  gap: 0;
+  align-items: center;
+}
+.roxy-nav-carousel .roxy-nav-track {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  /* A partially visible item must be revealable by browser focus/scroll.
+     Proximity snap can undo a nearest-edge scroll on narrow side tracks
+     (reproduced at 320px with the Partners destination). Keep native momentum. */
+  scroll-snap-type: none;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+}
+.roxy-nav-carousel .roxy-nav-track::-webkit-scrollbar { display: none; }
+.roxy-nav-carousel .roxy-nav-track > button {
+  flex: 1 0 64px;
+  min-width: 64px;
+  padding-inline: 2px;
+  touch-action: pan-x;
+}
+.roxy-nav-carousel .roxy-nav-track > button:focus-visible { outline-offset: -2px; }
+.bottom-nav.roxy-nav-carousel > button.central {
+  position: relative;
+  z-index: 2;
+  padding: 2px 0;
+}
+.bottom-nav.roxy-nav-carousel > button.central > span {
+  width: 52px;
+  height: 52px;
+  border-radius: 20px;
+}
+.bottom-nav.roxy-nav-carousel > button.central > span > svg {
+  width: 26px;
+  height: 26px;
+}
+.bottom-nav.roxy-nav-carousel > button.central::before {
+  width: 70px;
+  height: 68px;
+  margin-left: -35px;
+  top: -6px;
+}
+@media (min-width: 768px) {
+  .bottom-nav.roxy-nav-carousel > button.central > span {
+    width: 56px;
+    height: 56px;
+    border-radius: 21px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .bottom-nav.roxy-nav-carousel > button.central > span {
+    width: 36px;
+    height: 36px;
+    border-radius: 13px;
+  }
+  .bottom-nav.roxy-nav-carousel > button.central::before {
+    width: 48px;
+    height: 46px;
+    margin-left: -24px;
+    top: -3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roxy-nav-carousel .roxy-nav-track { scroll-behavior: auto; }
+}
+
 .bottom-nav button small {
   display: block;
   width: 100%;
@@ -51,25 +129,21 @@
   content: "";
   position: absolute;
   z-index: -1;
-  top: 0;
+  top: -5px;
   left: 50%;
-  width: 52px;
-  height: 49px;
-  margin-left: -26px;
+  width: 60px;
+  height: 56px;
+  margin-left: -30px;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 9% 42%, #f5e1ff 0 1px, transparent 2px),
-    radial-gradient(circle at 87% 24%, #d0edff 0 1px, transparent 2px),
-    radial-gradient(circle at 85% 72%, #fff4ff 0 1px, transparent 2px),
-    radial-gradient(circle at 18% 80%, #a8b7ff 0 1px, transparent 2px),
+    url("./winter-approved-magic-halo.webp") center / contain no-repeat,
     radial-gradient(ellipse, #caa3ffba 26%, #968affb5 49%, #7dc5fd6e 57%, transparent 74%);
   pointer-events: none;
   animation: roxy-winter-halo 5s ease-in-out infinite;
 }
 @keyframes roxy-winter-halo {
-  0%, 100% { transform: scale(.89) rotate(-8deg); opacity: .62; }
-  44% { transform: scale(1.09) rotate(9deg); opacity: 1; }
-  65% { transform: scale(1.02) rotate(3deg); opacity: .78; }
+  0%, 100% { transform: scale(.96) rotate(-8deg); opacity: .76; }
+  50% { transform: scale(1.06) rotate(8deg); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bottom-nav button.central::before { animation: none; }
@@ -127,14 +201,10 @@
     padding-inline: 5px;
     gap: 1px;
   }
-  /* Six destinations: reserve more width for longer Russian labels, without
-     sacrificing the 44px touch targets or the existing single-line contract. */
-  .bottom-nav:has(> button[data-roxy-customer-route="ai-chat"]) {
-    grid-template-columns: minmax(44px, 1fr) minmax(44px, .85fr) minmax(44px, 1fr) minmax(44px, .85fr) minmax(44px, 1.15fr) minmax(44px, 1.1fr);
-    padding-inline: 3px;
+  .bottom-nav.roxy-nav-carousel {
+    padding-inline: 4px;
   }
-  .bottom-nav:has(> button[data-roxy-customer-route="ai-chat"]) > button { padding-inline: 0; }
-  .bottom-nav:has(> button[data-roxy-customer-route="ai-chat"]) > button small { letter-spacing: -.035em; }
+  .bottom-nav.roxy-nav-carousel button small { letter-spacing: -.025em; }
   .bottom-nav button small {
     font-size: 11px;
   }
@@ -146,6 +216,12 @@
   }
 }
 
+
+/* On compact screens the side tracks, not the viewport or Create,
+   handle overflow. All six destinations remain keyboard/touch reachable. */
+@media (max-width: 350px) {
+  .bottom-nav.roxy-nav-carousel { --roxy-create-slot: 62px; }
+}
 
 /* Native scrolling keeps touch/trackpad momentum and lazy media visibility.
    The carousel arrows are separate from card hit targets. */

@@ -1,6 +1,8 @@
 "use client";
 
 import { TrendCarousel } from "@/components/trend-carousel";
+import winterGoldCreate from "../app/winter-gold-create.webp";
+import { WinterMotion } from "./winter-motion";
 
 import { TrendPreviewMedia } from "@/components/trend-preview-media";
 
@@ -726,6 +728,7 @@ export function RoxySocialApp() {
 
   return (
     <div className="roxy-app">
+      <WinterMotion clip="snow" className="winter-motion-snow" />
       <RouteFeatureLoader
         route={route}
         trends={trends}
@@ -743,6 +746,7 @@ export function RoxySocialApp() {
         <button id="balance" className="balance-button" type="button" onClick={openPayments}>
           <span>Баланс</span><strong>{me ? `${compact(me.balance_rox)} ROX` : "—"}</strong>
         </button>
+        <WinterMotion clip="fir" className="winter-motion-fir" />
       </header>
 
       <main className="main-shell">
@@ -1151,7 +1155,43 @@ function WalletSheet({ me, onClose, onRefresh, showToast }: { me: Me | null; onC
 
 function BottomNav({ route, onNavigate }: { route: Route; onNavigate: (route: Route) => void }) {
   const menu: Array<[Route, IconName, string, string?]> = [["home", "catalog", "Каталог", "catalog"], ["feed", "heart", "Лента"], ["create", "create", "Создать"], ["ai-chat", "comment", "ИИ ЧАТ"], ["partners", "share", "Партнёры"], ["profile", "profile", "Профиль"]];
-  return <nav className="bottom-nav" aria-label="Основная навигация">{menu.map(([key, icon, label, customerRoute]) => <button type="button" key={key} data-roxy-customer-route={customerRoute || key} className={`${route === key ? "active " : ""}${key === "create" ? "central" : ""}`} onClick={() => onNavigate(key)} aria-current={route === key ? "page" : undefined}><span><Icon name={icon}/></span><small>{label}</small></button>)}</nav>;
+  const leftTrack = useRef<HTMLDivElement>(null);
+  const rightTrack = useRef<HTMLDivElement>(null);
+  const createArtRef = useRef<HTMLImageElement>(null);
+  const [createArtReady, setCreateArtReady] = useState(false);
+  useEffect(() => {
+    const artwork = createArtRef.current;
+    if (artwork?.complete && artwork.naturalWidth > 0) setCreateArtReady(true);
+  }, []);
+  // A deep link or keyboard navigation must expose the selected destination
+  // without moving the fixed Create button or scrolling the page itself.
+  useEffect(() => {
+    for (const track of [leftTrack.current, rightTrack.current]) {
+      const active = track?.querySelector<HTMLButtonElement>('[aria-current="page"]');
+      if (!track || !active) continue;
+      const frame = track.getBoundingClientRect();
+      const item = active.getBoundingClientRect();
+      if (item.left < frame.left) track.scrollLeft += item.left - frame.left;
+      else if (item.right > frame.right) track.scrollLeft += item.right - frame.right;
+    }
+  }, [route]);
+  const renderButton = ([key, icon, label, customerRoute]: [Route, IconName, string, string?]) =>
+    <button type="button" key={key} data-roxy-customer-route={customerRoute || key}
+      className={`${route === key ? "active " : ""}${key === "create" ? "central" : ""}`}
+      onClick={() => onNavigate(key)} aria-current={route === key ? "page" : undefined}
+      aria-label={key === "create" ? label : undefined}
+      data-winter-art={key === "create" && createArtReady ? "ready" : undefined}>
+      <span><Icon name={icon}/></span><small>{label}</small>
+      {key === "create" ? <img ref={createArtRef} className="winter-gold-create-art" src={winterGoldCreate.src}
+        alt="" aria-hidden="true" draggable={false} onLoad={() => setCreateArtReady(true)}
+        onError={() => setCreateArtReady(false)} /> : null}
+      {key === "create" ? <WinterMotion clip="crystal" className="winter-motion-crystal" /> : null}
+    </button>;
+  return <nav className="bottom-nav roxy-nav-carousel" aria-label="Основная навигация">
+    <div className="roxy-nav-track" data-roxy-nav-side="left" ref={leftTrack}>{menu.slice(0, 2).map(renderButton)}</div>
+    {menu.slice(2, 3).map(renderButton)}
+    <div className="roxy-nav-track" data-roxy-nav-side="right" ref={rightTrack}>{menu.slice(3).map(renderButton)}</div>
+  </nav>;
 }
 
 function SectionTitle({ kicker, title, action, onAction }: { kicker: string; title: string; action?: string; onAction?: () => void }) {

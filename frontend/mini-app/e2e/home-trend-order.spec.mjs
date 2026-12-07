@@ -129,7 +129,7 @@ test('trend cards load thumbnails and only fetch video near the viewport', async
   await expect.poll(() => image.evaluate((node) => node.naturalWidth)).toBeGreaterThan(0);
   expect(fullImages).toHaveLength(0);
 
-  const distantVideo = rail.locator('.live-trend-card').last().locator('video');
+  const distantVideo = rail.locator('.live-trend-card').last().locator('video.winter-trend-media');
   await expect(distantVideo).not.toHaveAttribute('poster');
   await expect(distantVideo).not.toHaveAttribute('src');
   await distantVideo.scrollIntoViewIfNeeded();

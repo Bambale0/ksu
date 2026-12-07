@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const model = {
@@ -74,7 +75,60 @@ test('creation shows its own instructions instead of CSS-generated generic copy'
   expect(await head.evaluate((node) => getComputedStyle(node, '::after').content)).not.toContain('Выберите действие');
 });
 
-for (const width of [320, 390]) {
+async function expectCenteredCreate(nav) {
+  const center = async () => nav.evaluate(node => {
+    const bounds = node.getBoundingClientRect();
+    const create = node.querySelector('[data-roxy-customer-route="create"]');
+    const icon = create.querySelector('span').getBoundingClientRect();
+    const button = create.getBoundingClientRect();
+    const mid = bounds.left + bounds.width / 2;
+    return { buttonOffset: Math.abs(button.left + button.width / 2 - mid),
+      iconOffset: Math.abs(icon.left + icon.width / 2 - mid), x: button.x, width: button.width };
+  });
+  const original = await center();
+  expect(original.buttonOffset).toBeLessThanOrEqual(1);
+  expect(original.iconOffset).toBeLessThanOrEqual(1);
+  await expect(nav.getByRole('button')).toHaveCount(6);
+  for (const button of await nav.getByRole('button').all()) {
+    // Overflow is intentional only in the side tracks. Prove each destination
+    // becomes fully visible, stays >=44px and is actually clickable.
+    await button.scrollIntoViewIfNeeded();
+    await expect.poll(() => button.evaluate(control => {
+      const rect = control.getBoundingClientRect();
+      const frame = control.closest('.roxy-nav-track')?.getBoundingClientRect()
+        || control.closest('nav').getBoundingClientRect();
+      const label = control.querySelector('small');
+      return rect.width >= 43.99 && rect.height >= 43.99
+        && rect.left >= frame.left - 1 && rect.right <= frame.right + 1
+        && label.scrollWidth <= label.clientWidth + 1
+        && control.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    })).toBe(true);
+    expect(await center()).toEqual(original);
+  }
+}
+
+test('mobile side carousel scrolls without moving Create or selecting a route', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockDesign(page);
+  await openDesign(page, 'home');
+  const nav = page.getByRole('navigation', { name: 'Основная навигация' });
+  const create = nav.getByRole('button', { name: 'Создать' });
+  const right = nav.locator('[data-roxy-nav-side="right"]');
+  const before = await create.boundingBox();
+  const url = page.url();
+  expect(await right.evaluate(node => node.scrollWidth - node.clientWidth)).toBeGreaterThan(0);
+  await right.evaluate(node => { node.scrollLeft = node.scrollWidth; });
+  await expect.poll(() => right.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+  expect(await create.boundingBox()).toEqual(before);
+  expect(page.url()).toBe(url);
+  await nav.getByRole('button', { name: 'Профиль' }).click();
+  await expect(page).toHaveURL(/[?&]route=profile(?:&|$)/);
+  await create.click();
+  await expect(page).toHaveURL(/[?&]route=create(?:&|$)/);
+});
+
+for (const width of [320, 360, 390]) {
   test(`model names, prices and navigation remain legible at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await mockDesign(page);
@@ -85,6 +139,7 @@ for (const width of [320, 390]) {
     expect(titleSize.scroll).toBeLessThanOrEqual(titleSize.client + 1);
     const price = page.locator('.family-card .price-pill').first();
     expect(await price.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(11);
+    await expectCenteredCreate(page.locator('.bottom-nav'));
     const labels = page.locator('.bottom-nav button small');
     await expect(labels).toHaveCount(6);
     for (const label of await labels.all()) {
@@ -174,6 +229,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await openDesign(page, 'home');
     const nav = page.locator('.bottom-nav');
     await expect(nav.locator('button')).toHaveCount(6);
+    await expectCenteredCreate(nav);
     for (const [destination, route, selector] of [
       ['catalog', 'home', '#roxy-catalog-feature-hub'],
       ['create', 'create', '.create-screen'],
@@ -233,14 +289,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       return {
         withinViewport: bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight,
         noPageOverflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) <= document.documentElement.clientWidth,
-        controls: Array.from(node.querySelectorAll('button'), (button) => {
-          const box = button.getBoundingClientRect();
-          return box.height >= 44 && box.width >= 44 &&
-            button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-        }),
+        sideTracks: node.querySelectorAll('.roxy-nav-track').length,
       };
     });
-    expect(points).toEqual({ withinViewport: true, noPageOverflow: true, controls: labels.map(() => true) });
+    expect(points).toEqual({ withinViewport: true, noPageOverflow: true, sideTracks: 2 });
+    await expectCenteredCreate(nav);
     await header.getByRole('button', { name: 'ROXY — главная' }).click({ trial: true });
     await header.locator('#balance').click({ trial: true });
 
@@ -256,13 +309,47 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     for (const inset of Object.values(frame)) expect(inset).toBeGreaterThanOrEqual(4);
     await photo.getByRole('button').click({ trial: true });
 
+    // The approved artwork must actually be loaded by its rendered layer, not
+    // merely present in the repository or replaced by a gradient.
+    const create = nav.getByRole('button', { name: 'Создать' });
+    await expect(create).toHaveAttribute('data-winter-art', 'ready');
+    await expect.poll(() => create.locator('.winter-gold-create-art').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    const approvedArt = [
+      [page.locator('body'), '::after', 'snow-field'],
+      [header, '::before', 'fir'],
+      [header, null, 'snow'],
+      [header, '::after', 'garland'],
+      [header.locator('.winter-header-fir'), null, 'garland'],
+      [nav, null, 'nav'],
+      [nav, '::before', 'garland'],
+      [nav, '::after', 'garland'],
+      [photo, null, 'snow'],
+      [photo, null, 'corner-left'],
+      [photo, null, 'corner-right'],
+      [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'crystal'],
+    ];
+    for (const [layer, pseudo, name] of approvedArt) {
+      const loaded = await layer.evaluate(async (node, { pseudo, name }) => {
+        const background = getComputedStyle(node, pseudo).backgroundImage;
+        const urls = Array.from(background.matchAll(/url\((?:"([^"]+)"|'([^']+)'|([^)]*))\)/g),
+          match => match[1] || match[2] || match[3]);
+        const url = urls.find(candidate => candidate.includes('winter-gold-' + name));
+        if (!url) return false;
+        const image = new Image();
+        image.src = url;
+        try { await image.decode(); } catch { return false; }
+        return image.naturalWidth > 0 && image.naturalHeight > 0;
+      }, { pseudo, name });
+      expect(loaded, 'approved artwork must decode: ' + name).toBe(true);
+    }
+
     const layers = [
       [page.locator('body'), '::before'],
       [page.locator('body'), '::after'],
       [header.locator('.winter-header-fir'), null],
+      [header, '::before'],
       [header, '::after'],
       [nav, '::before'],
-      [nav.getByRole('button', { name: 'Создать' }), '::before'],
       [photo, '::before'],
     ];
     const layerStyle = (node, pseudo) => {
@@ -279,6 +366,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect.poll(() => layer.evaluate(layerStyle, pseudo)).toEqual({ animation: 'none', pointerEvents: 'none' });
     }
 
+    await expect(page.locator('.winter-motion video')).toHaveCount(0);
+
     // Chromium owns screenshot artifacts; both engines verify the same behavior.
     if (browserName === 'chromium') {
       const screenshot = testInfo.outputPath(`winter-catalog-${viewport.width}.png`);
@@ -286,7 +375,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await testInfo.attach(`winter-catalog-${viewport.width}`, { path: screenshot, contentType: 'image/png' });
     }
 
-    const videoMedia = video.locator('video');
+    const videoMedia = video.locator('video.winter-trend-media');
     await videoMedia.scrollIntoViewIfNeeded();
     await expect(videoMedia).toHaveAttribute('src', '/mini-app/fixtures/winter-trend.mp4');
     await expect(videoMedia).toHaveAttribute('poster', '/site-assets/roxy-hero-cutout.webp');
@@ -309,4 +398,33 @@ test('winter fir fits between the header controls with a long balance', async ({
     const balance = node.nextElementSibling.getBoundingClientRect();
     return firBounds.left >= brand.right && firBounds.right <= balance.left;
   })).toBe(true);
+});
+
+// Verify MP4 delivery and fallback rather than pretending source clips are 4K.
+test('winter video layers load independently and never block navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route('**/winter-media/*.mp4*', route => route.abort());
+  await mockDesign(page, { trends: true });
+  await openDesign(page, 'home');
+  const nav = page.getByRole('navigation', { name: 'Основная навигация' });
+  const create = nav.getByRole('button', { name: 'Создать' });
+  await expect(create.locator('video')).toHaveAttribute('src', /winter-media\/crystal\.mp4/);
+  await expect(create.locator('video')).toHaveJSProperty('muted', true);
+  await expect(create.locator('video')).toHaveJSProperty('loop', true);
+  await expect(create.locator('video')).toHaveJSProperty('playsInline', true);
+  await expect(create.locator('.winter-motion')).toHaveAttribute('data-playing', 'false');
+  await expect(create).toHaveAttribute('data-winter-art', 'ready');
+  await create.click();
+  await expect(page).toHaveURL(/[?&]route=create(?:&|$)/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.winter-motion video')).toHaveCount(0);
+});
+
+test('all five user-supplied winter clips are shipped as MP4', () => {
+  for (const clip of ['snow', 'fir', 'crystal', 'frame1', 'frame2']) {
+    const data = readFileSync(new URL('../public/winter-media/' + clip + '.mp4', import.meta.url));
+    expect(data.toString('ascii', 4, 8)).toBe('ftyp');
+    expect(data.byteLength).toBeGreaterThan(10000);
+  }
 });

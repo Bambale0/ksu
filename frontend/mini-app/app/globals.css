@@ -66,10 +66,11 @@ body::after {
 }
 body::before { --snow-tile: 180px; --snow-duration: 22s; opacity: .46; }
 body::after {
-  --snow-tile: 112px;
-  --snow-duration: 39s;
+  --snow-tile: 320px;
+  --snow-duration: 29s;
+  background-image: url("./winter-approved-snow-field.webp");
   background-position: 71px 30px;
-  opacity: .27;
+  opacity: .62;
 }
 @keyframes roxy-winter-snow {
   to { transform: translateY(var(--snow-tile)); }
@@ -113,9 +114,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   flex: 1;
   min-width: 0;
   max-width: 440px;
-  height: 28px;
+  height: 40px;
   margin-inline: auto;
-  background: url("./winter-fir.webp") center / contain no-repeat;
+  background: url("./winter-approved-garland.webp") center / contain no-repeat;
   pointer-events: none;
   animation: roxy-winter-fir 12s ease-in-out infinite;
 }
@@ -131,29 +132,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .roxy-app > .winter-topbar .brand > .roxy-mark {
   position: relative;
   overflow: visible;
-  border-radius: 50%;
-  border-color: #9babee;
-  background:
-    radial-gradient(ellipse at 34% 20%, #edf8ff 0%, #a1a0f4 9%, transparent 32%),
-    radial-gradient(ellipse at 72% 80%, #b42da6, transparent 46%),
-    radial-gradient(ellipse at 40% 42%, #5545b7, #261949 65%, #0c0b23);
-  box-shadow: inset 0 -3px 3px #1e123e, 0 1px 5px #090719, 0 0 10px #876be57a;
+  border-radius: 0;
+  border-color: transparent;
+  background: url("./winter-approved-rx-ornament.webp") center / contain no-repeat;
+  box-shadow: none;
 }
-.roxy-app > .winter-topbar .brand > .roxy-mark::before {
-  content: "";
-  position: absolute;
-  top: -4px;
-  inset-inline: 37%;
-  height: 5px;
-  border-radius: 3px 3px 1px 1px;
-  background: linear-gradient(90deg, #744962, #ffe2aa 48%, #9d625f);
-  pointer-events: none;
-}
-.roxy-app > .winter-topbar .brand > .roxy-mark > span {
-  color: #fff3ff;
-  background: none;
-  text-shadow: 0 1px 2px #251346;
-}
+.roxy-app > .winter-topbar .brand > .roxy-mark::before { content: none; }
+/* The approved ornament already contains RX. The adjacent accessible
+   ROXY label and button name are unchanged. */
+.roxy-app > .winter-topbar .brand > .roxy-mark > span { visibility: hidden; }
 @keyframes roxy-winter-fir {
   0%, 100% { transform: rotate(-1deg); }
   50% { transform: rotate(1deg); }
@@ -549,13 +536,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .bottom-nav::before {
   top: 0;
-  background: linear-gradient(90deg, #9fb6ff, transparent 22%, #d7efff 45%, #e8c5ff 61%, transparent 83%, #9fb6ff);
-  box-shadow: 0 1px 5px #b1caff8c;
+  height: 15px;
+  inset-inline: 10px;
+  border-radius: 0;
+  background:
+    url("./winter-approved-garland.webp") center top / auto 15px repeat-x,
+    linear-gradient(90deg, #9fb6ff, transparent 22%, #d7efff 45%, #e8c5ff 61%, transparent 83%, #9fb6ff) center top / 100% 1px no-repeat;
   animation: roxy-winter-nav-glint 9s ease-in-out infinite;
 }
+/* Decoration stays inside the existing navigation box, behind hit targets. */
+.bottom-nav > button { z-index: 1; }
 .bottom-nav::after {
   bottom: 1px;
-  background: linear-gradient(90deg, transparent, #7d68cd 35%, #c3a9f3 51%, #7d68cd 65%, transparent);
+  height: 12px;
+  border-radius: 0;
+  background:
+    url("./winter-approved-winter-border.webp") center bottom / min(100%, 260px) auto no-repeat,
+    linear-gradient(90deg, transparent, #7d68cd 35%, #c3a9f3 51%, #7d68cd 65%, transparent) center bottom / 100% 2px no-repeat;
+  /* Only the bottom frosted band is exposed, not the large gifts. */
 }
 
 @keyframes roxy-winter-nav-glint {
@@ -577,14 +575,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 /* Frost stays in the bezel. The inner aperture belongs to the thumbnail. */
 .winter-trend-frame {
-  --winter-trend-inset: 5px;
-  border: 1px solid #9ca2df;
+  --winter-trend-inset: 8px;
+  border: 1px solid #b9c9fc;
   background:
+    url("./winter-approved-corner-left.webp") left top / 56px 56px no-repeat,
+    url("./winter-approved-corner-right.webp") right top / 56px 56px no-repeat,
     linear-gradient(137deg, #e0f5ff 0%, #91b6e9 4%, transparent 10%),
     linear-gradient(226deg, #dacef8 0%, #8875c6 4%, transparent 10%),
     linear-gradient(320deg, #a9dfff, transparent 12%),
     linear-gradient(160deg, #4a5a96, #393164 55%, #8073b4 98%);
-  box-shadow: inset 0 1px 0 #ecf8ffd5, inset 0 -1px 0 #211642, 0 5px 13px #0a0719a8;
+  box-shadow: inset 0 1px 0 #ecf8ffd5, inset 0 -1px 0 #211642, 0 0 9px #a088ff45, 0 5px 13px #0a0719a8;
+}
+.live-trend-section .section-title h2::after {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin-inline-start: .35em;
+  vertical-align: middle;
+  background: url("./winter-approved-crystal-snow.webp") center / contain no-repeat;
+  pointer-events: none;
 }
 .winter-trend-frame .winter-trend-media {
   position: absolute;

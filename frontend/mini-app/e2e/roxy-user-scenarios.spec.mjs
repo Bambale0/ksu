@@ -658,14 +658,30 @@ test('ИИ ЧАТ moves all assistants out of catalog and preserves standalone n
   await expect(screen.locator('[data-catalog-feature] strong')).toHaveText(['PINTEREST AI', 'Описание по фото', 'Описание по видео', 'Сценарий для видео', 'Пакетная обработка']);
   await expect(screen.getByText('Повтори любое фото с Pinterest — с твоей внешностью')).toBeVisible();
   await expect(page.locator('#roxy-catalog-feature-hub')).toHaveCount(0);
-  await expect.poll(() => nav.locator('button').evaluateAll(nodes => nodes.every(node => {
-    const rect = node.getBoundingClientRect();
-    const label = node.querySelector('small');
-    return rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth + 1
-      && getComputedStyle(label).whiteSpace === 'nowrap'
-      && parseFloat(getComputedStyle(label).fontSize) >= 11
-      && label.scrollWidth <= label.clientWidth + 1;
-  }))).toBe(true);
+  // The approved six-route side carousel intentionally overflows at 320px.
+  // Validate every real destination after revealing it, rather than requiring
+  // all six to be simultaneously visible with an enlarged fixed middle button.
+  await expect(nav.getByRole('button')).toHaveCount(6);
+  const create = nav.getByRole('button', { name: 'Создать', exact: true });
+  const initialCreate = await create.boundingBox();
+  expect(initialCreate).not.toBeNull();
+  for (const button of await nav.getByRole('button').all()) {
+    await button.scrollIntoViewIfNeeded();
+    await expect.poll(() => button.evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      const frame = (node.closest('.roxy-nav-track') || node.closest('nav')).getBoundingClientRect();
+      const label = node.querySelector('small');
+      return rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth + 1
+        && rect.left >= frame.left - 1 && rect.right <= frame.right + 1
+        && getComputedStyle(label).whiteSpace === 'nowrap'
+        && parseFloat(getComputedStyle(label).fontSize) >= 11
+        && label.scrollWidth <= label.clientWidth + 1
+        && node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    })).toBe(true);
+    await button.click({ trial: true });
+    expect(await create.boundingBox()).toEqual(initialCreate);
+  }
+  await expect(page).toHaveURL(/route=ai-chat/);
   await page.reload();
   await expect(screen.getByText('PINTEREST AI', { exact: true })).toBeVisible();
   await screen.locator('[data-catalog-feature="pinterest-repeat"]').click();
