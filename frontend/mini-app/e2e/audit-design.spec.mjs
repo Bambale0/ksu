@@ -341,7 +341,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       [photo, null, 'winter-premium-frost'],
       [photo, null, 'winter-premium-corner-left'],
       [photo, null, 'winter-premium-corner-right'],
-      [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'premium-create'],
+      [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'winter-premium-crystal'],
     ];
     for (const [layer, pseudo, name] of approvedArt) {
       const loaded = await layer.evaluate(async (node, { pseudo, name }) => {

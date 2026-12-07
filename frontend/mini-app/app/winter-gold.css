@@ -154,7 +154,7 @@ body::after {
 }
 .winter-trend-frame::before { background: linear-gradient(90deg,transparent,#ecdbff 55%,#fff 68%,transparent); }
 .live-trend-section .section-title h2::after {
-  background: url("/mini-app/winter-media/premium-create.svg") center / contain no-repeat;
+  background: url("./winter-premium-crystal.svg") center / contain no-repeat;
 }
 .winter-trend-frame .live-trend-edit,
 .winter-trend-frame .live-trend-delete {
