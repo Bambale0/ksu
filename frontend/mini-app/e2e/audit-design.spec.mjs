@@ -421,6 +421,57 @@ test('winter video layers load independently and never block navigation', async 
   await expect(page.locator('.winter-motion video')).toHaveCount(0);
 });
 
+
+// A portrait decorative clip must never replace the approved horizontal CTA.
+// Drive media events deterministically even in browsers without H.264 playback.
+for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 430, height: 932 }, { width: 1440, height: 900 }]) {
+  test(`winter Create retains violet crystal and stable geometry at ${viewport.width}px`, async ({ page, browserName }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.route('**/winter-media/*.mp4*', route => route.abort());
+    await mockDesign(page);
+    await openDesign(page, 'home');
+    const nav = page.getByRole('navigation', { name: 'Основная навигация' });
+    const create = nav.getByRole('button', { name: 'Создать' });
+    const art = create.locator('.winter-gold-create-art');
+    const clip = create.locator('.winter-motion-crystal');
+    await expect(create).toHaveAttribute('data-winter-art', 'ready');
+    await expect.poll(() => art.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(() => clip.locator('video').evaluate(node => !!node.error)).toBe(true);
+    const getState = () => create.evaluate(node => ({
+      bounds: node.getBoundingClientRect().toJSON(),
+      art: getComputedStyle(node.querySelector('img')).opacity,
+      label: getComputedStyle(node.querySelector('small')).opacity,
+    }));
+    const baseline = await getState();
+    expect(baseline.art).toBe('1');
+    const purple = await nav.evaluate(node => getComputedStyle(node.querySelector('button.active') || node.querySelector('.roxy-nav-track button')).color);
+    expect(purple).not.toBe('rgb(255, 218, 132)');
+    await clip.locator('video').dispatchEvent('playing');
+    await expect(clip).toHaveAttribute('data-playing', 'true');
+    expect(await getState()).toEqual(baseline);
+    expect(await clip.evaluate(node => {
+      const area = node.getBoundingClientRect();
+      const button = node.closest('button').getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return area.width < button.width && area.height < button.height / 2 &&
+        style.pointerEvents === 'none' && style.backgroundImage === 'none' &&
+        style.clipPath !== 'none';
+    })).toBe(true);
+    await clip.locator('video').dispatchEvent('pause');
+    await expect(clip).toHaveAttribute('data-playing', 'false');
+    expect(await getState()).toEqual(baseline);
+    await expectCenteredCreate(nav);
+    if (browserName === 'chromium') {
+      const screenshot = testInfo.outputPath(`violet-create-${viewport.width}.png`);
+      await page.screenshot({ path: screenshot, animations: 'disabled', scale: 'css' });
+      await testInfo.attach(`violet-create-${viewport.width}`, { path: screenshot, contentType: 'image/png' });
+    }
+    await create.click();
+    await expect(page).toHaveURL(/[?&]route=create(?:&|$)/);
+  });
+}
+
 test('all five user-supplied winter clips are shipped as MP4', () => {
   for (const clip of ['snow', 'fir', 'crystal', 'frame1', 'frame2']) {
     const data = readFileSync(new URL('../public/winter-media/' + clip + '.mp4', import.meta.url));
