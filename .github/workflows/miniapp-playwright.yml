@@ -102,6 +102,8 @@ jobs:
       - name: Run iPhone/iPad WebKit responsive and crash audit
         if: ${{ !cancelled() }}
         working-directory: frontend/mini-app
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-responsive-report
         run: >-
           npx playwright test
           e2e/audit-recovery.spec.mjs
@@ -147,6 +149,7 @@ jobs:
         with:
           name: miniapp-webkit-failure-evidence
           path: |
+            frontend/mini-app/playwright-responsive-report
             frontend/mini-app/playwright-report
             frontend/mini-app/test-results
           if-no-files-found: ignore
@@ -162,7 +165,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: miniapp-playwright-report-webkit
-          path: frontend/mini-app/playwright-report
+          path: |
+            frontend/mini-app/playwright-responsive-report
+            frontend/mini-app/playwright-report
           if-no-files-found: ignore
 
   # Preserve the existing required job name and fail closed on any failed,
