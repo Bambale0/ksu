@@ -53,10 +53,46 @@ body::after {
   left: 0;
   right: 0;
   height: calc(var(--roxy-holiday-header-art) + 16px);
-  background: url("./winter-reference-header.webp") center top / 100% 100% no-repeat;
-  mask-image: linear-gradient(#000 74%, transparent);
+  background: url("./winter-header-garland.webp") center top / 100% 100% no-repeat;
   pointer-events: none;
-  animation: roxy-reference-lights 5s ease-in-out infinite;
+}
+.winter-header-lights {
+  --winter-bulb-glow: #ffe2aeb0;
+  --winter-glow-radius: clamp(8px, 1.5vw, 23px);
+  position: absolute;
+  inset: var(--tg-safe-top) 0 auto;
+  height: calc(var(--roxy-holiday-header-art) + 16px);
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.winter-header-lights::before,
+.winter-header-lights::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .24;
+  animation: roxy-garland-glimmer 5.4s ease-in-out infinite;
+}
+.winter-header-lights::before {
+  background:
+    radial-gradient(circle var(--winter-glow-radius) at 26% 58%, var(--winter-bulb-glow), transparent),
+    radial-gradient(circle var(--winter-glow-radius) at 48% 54%, var(--winter-bulb-glow), transparent),
+    radial-gradient(circle var(--winter-glow-radius) at 69% 35%, var(--winter-bulb-glow), transparent);
+}
+.winter-header-lights::after {
+  background:
+    radial-gradient(circle var(--winter-glow-radius) at 33% 37%, var(--winter-bulb-glow), transparent),
+    radial-gradient(circle var(--winter-glow-radius) at 39% 68%, var(--winter-bulb-glow), transparent),
+    radial-gradient(circle var(--winter-glow-radius) at 56% 64%, var(--winter-bulb-glow), transparent),
+    radial-gradient(circle var(--winter-glow-radius) at 71% 61%, var(--winter-bulb-glow), transparent);
+  animation-duration: 7.2s;
+  animation-delay: -2.6s;
+}
+@keyframes roxy-garland-glimmer {
+  0%,100% { opacity: .16; }
+  40% { opacity: .68; }
+  72% { opacity: .29; }
 }
 .roxy-app > .winter-topbar::after {
   content: "";
@@ -66,10 +102,12 @@ body::after {
   right: max(10px, var(--tg-safe-right));
   top: calc(var(--tg-safe-top) + var(--roxy-holiday-header-art));
   bottom: 0;
-  border: 1px solid #d5cdff46;
+  border: 1px solid #c9d6f23d;
   border-radius: 24px;
-  background: linear-gradient(155deg,#292b56e8,#191a40e8 64%,#15152ee8);
-  box-shadow: inset 0 1px #e6e5ff45, 0 7px 22px #07092160;
+  background:
+    radial-gradient(ellipse at 14% 0%, #95b0ea26, transparent 65%),
+    linear-gradient(115deg, #1d2845d9, #10182ee8 58%, #1b2944df);
+  box-shadow: inset 0 1px #e7efff38, inset 0 -1px #7f96ca20, 0 8px 26px #05091464;
   backdrop-filter: blur(14px);
   pointer-events: none;
 }
@@ -103,24 +141,32 @@ body::after {
   min-height: 44px;
   min-width: clamp(94px,27vw,140px);
   max-width: min(46vw,168px);
-  padding: 6px 11px 6px clamp(27px,9vw,40px);
-  border: 0;
-  border-radius: 15px;
-  background: linear-gradient(155deg,#777da9,#34385e 55%,#252644);
-  box-shadow: inset 0 1px #e2e8ff80, 0 0 12px #b5c5ff30;
+  padding: 6px 12px 6px 28px;
+  border: 1px solid #d2ba8770;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 18% 0%, #ffd49122, transparent 72%),
+    linear-gradient(145deg,#313c56,#162137 73%);
+  box-shadow: inset 0 1px #edf5ff38, 0 3px 12px #080c1d5e;
 }
 .roxy-app > .winter-topbar .balance-button::before {
   content: "";
   position: absolute;
-  inset: -12px -6px -9px -5px;
-  background: url("./winter-reference-balance.webp") center / 100% 100% no-repeat;
+  top: 50%;
+  left: 12px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: #e7c894;
+  box-shadow: 0 0 8px #f4c27865;
   pointer-events: none;
 }
 .roxy-app > .winter-topbar .balance-button span,
 .roxy-app > .winter-topbar .balance-button strong { position: relative; z-index: 1; max-width: 100%; }
-.roxy-app > .winter-topbar .balance-button span { color: #e4dff2; }
+.roxy-app > .winter-topbar .balance-button span { color: #dce5f6; }
 .roxy-app > .winter-topbar .balance-button strong {
-  color: #f0dfff;
+  color: #f5f0ff;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -236,27 +282,38 @@ body::after {
 @keyframes roxy-reference-crystal-light { 0%,100% { opacity: .46; transform: scale(.96); } 50% { opacity: .9; transform: scale(1.02); } }
 .bottom-nav.roxy-nav-carousel > button.central:active > .winter-gold-create-art { transform: translateX(-50%) scale(.97); }
 
-/* Real media remains inside a photographic frost bezel; only a small
-   noninteractive evergreen corner overlaps the first few pixels of a card. */
+/* Keep the photographic corners at a consistent scale as the card resizes. */
 .winter-trend-frame {
-  --winter-trend-inset: 8px;
-  border-color: #e3ebffb3;
-  background: url("./winter-reference-hero.webp") center / 100% 100% no-repeat,
-    linear-gradient(145deg,#e3f0ff 0%,#9caed4 12%,#46537b 40%,#5f608b 72%,#bac9ed 100%);
-  box-shadow: inset 0 1px #fff9, inset 0 -1px #566287, 0 4px 14px #0007, 0 0 9px #c5d5ff66;
+  --winter-trend-inset: 6px;
+  border-color: #b9c9fc30;
+  background: #141a29;
+  box-shadow: 0 5px 16px #080a1680;
 }
 .winter-trend-frame::before {
-  top: 2px;
-  left: 2px;
-  width: 60px;
-  height: 64px;
-  border-radius: 16px 0 0 0;
+  inset: -4px;
+  width: auto;
+  height: auto;
   z-index: 3;
-  background: url("./winter-reference-branch.webp") left top / contain no-repeat;
-  opacity: .92;
-  pointer-events: none;
+  border: 28px solid transparent;
+  border-image: url("./winter-trend-frost.webp") 12% 15% stretch;
+  background: none;
+  opacity: 1;
 }
 .winter-trend-frame:nth-child(-n+2)::before { animation: roxy-reference-lights 5s ease-in-out infinite; }
+.live-trend-card.winter-trend-frame::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: clamp(76px, 23vw, 116px);
+  aspect-ratio: 460 / 314;
+  z-index: 3;
+  background: url("./winter-trend-sprig.webp") left top / contain no-repeat;
+  pointer-events: none;
+}
+.live-trend-card.winter-trend-frame:nth-child(even)::after {
+  width: clamp(65px, 19vw, 100px);
+}
 .live-trend-section .section-title h2::after { background: url("./winter-premium-crystal.svg") center / contain no-repeat; }
 .winter-trend-frame .live-trend-edit,
 .winter-trend-frame .live-trend-delete {
@@ -285,11 +342,6 @@ body::after {
     margin-inline: auto;
     padding-inline: max(24px, var(--tg-safe-left)) max(24px, var(--tg-safe-right));
   }
-  .roxy-app > .winter-topbar::before {
-    mask-image: linear-gradient(90deg, transparent, #000 9% 91%, transparent),
-      linear-gradient(#000 72%, transparent);
-    mask-composite: intersect;
-  }
   .roxy-app .home-screen {
     padding-inline: max(24px, var(--tg-safe-left)) max(24px, var(--tg-safe-right));
   }
@@ -313,7 +365,8 @@ body::after {
   .bottom-nav.roxy-nav-carousel > button.central > span:not(.winter-motion) { width: 28px; height: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .roxy-app > .winter-topbar::before,
+  .winter-header-lights::before,
+  .winter-header-lights::after,
   .roxy-app .promo-carousel::after,
   .bottom-nav.roxy-nav-carousel::before,
   .winter-trend-frame:nth-child(-n+2)::before,
@@ -323,6 +376,10 @@ body::after {
 }
 @media (forced-colors: active) {
   .roxy-app::before { display: none; }
+  .roxy-app > .winter-topbar::before,
+  .winter-header-lights { display: none; }
+  .winter-trend-frame::before,
+  .live-trend-card.winter-trend-frame::after { display: none; }
   .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > .winter-gold-create-art { opacity: 0; }
   .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > span:not(.winter-motion),
   .bottom-nav.roxy-nav-carousel > button.central[data-winter-art="ready"] > small { opacity: 1; }
@@ -403,7 +460,7 @@ body::after {
   inset: 0;
   object-fit: fill;
 }
-.winter-motion-frame[data-playing="true"] { opacity: .34; }
+.winter-motion-frame[data-playing="true"] { opacity: .14; }
 @supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
   .winter-motion-frame { display: none; }
 }

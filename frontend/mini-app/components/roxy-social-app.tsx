@@ -740,6 +740,7 @@ export function RoxySocialApp() {
         onRetryTrends={loadTrends}
       />
       <header className="topbar winter-topbar">
+        <span className="winter-header-lights" aria-hidden="true" />
         <button className="brand" type="button" data-roxy-customer-route="home" onClick={() => navigate("home")} aria-label="ROXY — главная">
           <RoxyMark />
           <span className="brand-copy"><strong>ROXY</strong><small>Студия творчества</small></span>

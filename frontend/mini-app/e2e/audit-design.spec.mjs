@@ -300,6 +300,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const promoArt = page.locator('.promo-carousel-slide img');
     await expect.poll(() => promoArt.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
     await expect(promoArt).toHaveAttribute('src', 'promo/roxy-promo-2.webp');
+    await photoMedia.evaluate(image => image.decode());
+    await promoArt.evaluate(image => image.decode());
     await captureWinterView('winter-catalog-top');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(page.locator('.winter-motion-fir video')).toHaveAttribute('src', /\/winter-media\/fir\.mp4\?/);
@@ -363,19 +365,18 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       [page.locator('.roxy-app'), '::before', viewport.width < 700 ? 'winter-night-portrait' : 'winter-night-landscape'],
       [page.locator('body'), '::before', 'winter-premium-snow-far'],
       [page.locator('body'), '::after', 'winter-reference-snow'],
-      [header, '::before', 'winter-reference-header'],
+      [header, '::before', 'winter-header-garland'],
       [header.locator('.roxy-mark'), null, 'winter-reference-logo'],
-      [header.locator('#balance'), '::before', 'winter-reference-balance'],
       [nav, '::before', 'winter-reference-dock'],
-      [photo, null, 'winter-reference-hero'],
-      [photo, '::before', 'winter-reference-branch'],
+      [photo, '::before', 'winter-trend-frost', 'borderImageSource'],
+      [photo, '::after', 'winter-trend-sprig'],
       [page.locator('.promo-carousel'), '::after', 'winter-reference-hero'],
       [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'winter-premium-crystal'],
     ];
-    for (const [layer, pseudo, name] of approvedArt) {
-      const loaded = await layer.evaluate(async (node, { pseudo, name }) => {
-        const background = getComputedStyle(node, pseudo).backgroundImage;
-        const urls = Array.from(background.matchAll(/url\((?:"([^"]+)"|'([^']+)'|([^)]*))\)/g),
+    for (const [layer, pseudo, name, property = 'backgroundImage'] of approvedArt) {
+      const loaded = await layer.evaluate(async (node, { pseudo, name, property }) => {
+        const art = getComputedStyle(node, pseudo)[property];
+        const urls = Array.from(art.matchAll(/url\((?:"([^"]+)"|'([^']+)'|([^)]*))\)/g),
           match => match[1] || match[2] || match[3]);
         const url = urls.find(candidate => candidate.includes(name));
         if (!url) return false;
@@ -383,14 +384,24 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         image.src = url;
         try { await image.decode(); } catch { return false; }
         return image.naturalWidth > 0 && image.naturalHeight > 0;
-      }, { pseudo, name });
+      }, { pseudo, name, property });
       expect(loaded, 'approved artwork must decode: ' + name).toBe(true);
     }
 
+    const headerLights = header.locator('.winter-header-lights');
+    const lightPhases = await headerLights.evaluate(node =>
+      ['::before', '::after'].map(pseudo => {
+        const { animationDuration, animationDelay } = getComputedStyle(node, pseudo);
+        return { animationDuration, animationDelay };
+      })
+    );
+    expect(lightPhases[0].animationDuration).not.toBe(lightPhases[1].animationDuration);
+    expect(lightPhases[0].animationDelay).not.toBe(lightPhases[1].animationDelay);
     const layers = [
       [page.locator('body'), '::before'],
       [page.locator('body'), '::after'],
-      [header, '::before'],
+      [headerLights, '::before'],
+      [headerLights, '::after'],
       [nav, '::before'],
       [photo, '::before'],
       [page.locator('.promo-carousel'), '::after'],
@@ -399,6 +410,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const style = getComputedStyle(node, pseudo);
       return { animation: style.animationName, pointerEvents: style.pointerEvents };
     };
+    expect(await photo.evaluate(layerStyle, '::after')).toEqual({ animation: 'none', pointerEvents: 'none' });
     for (const [layer, pseudo] of layers) {
       const style = await layer.evaluate(layerStyle, pseudo);
       expect(style.pointerEvents).toBe('none');
@@ -446,7 +458,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
       return {
         separate: brand.right <= balance.left + 1,
         contained: brand.left >= bounds.left - 1 && balance.right <= bounds.right + 1,
-        upperFrost: topArt.backgroundImage.includes('winter-reference-header') && topArt.pointerEvents === 'none',
+        upperFrost: topArt.backgroundImage.includes('winter-header-garland') && topArt.pointerEvents === 'none',
         noLowerGarland: !lower.backgroundImage.includes('garland') && lower.pointerEvents === 'none',
       };
     })).toEqual({ separate: true, contained: true, upperFrost: true, noLowerGarland: true });
