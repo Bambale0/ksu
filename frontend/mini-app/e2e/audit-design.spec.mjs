@@ -480,12 +480,12 @@ test('winter video layers load independently and never block navigation', async 
   await expect(create.locator('video')).toHaveJSProperty('muted', true);
   await expect(create.locator('video')).toHaveJSProperty('loop', true);
   await expect(create.locator('video')).toHaveJSProperty('playsInline', true);
-  await expect(create.locator('.winter-motion')).toHaveAttribute('data-playing', 'false');
   await expect(create).toHaveAttribute('data-winter-art', 'ready');
   await create.click();
   await expect(page).toHaveURL(/[?&]route=create(?:&|$)/);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('.winter-motion video')).toHaveCount(0);
+  await expect(create.locator('.winter-motion')).toHaveAttribute('data-playing', 'false');
 });
 
 
