@@ -27,9 +27,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  e2e:
+  chromium:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     container:
       # Keep this aligned with the npm test runtime below; browsers are preinstalled.
       image: mcr.microsoft.com/playwright:v1.56.1-noble
@@ -49,10 +49,10 @@ jobs:
         run: npm install --no-save @playwright/test@1.56.1
       - name: Verify Kling 4 generation journeys
         working-directory: frontend/mini-app
-        run: npx playwright test e2e/kling4.spec.mjs --project=chromium --project=webkit-mobile
+        run: npx playwright test e2e/kling4.spec.mjs --project=chromium
       - name: Verify carousel boundaries in Chromium and iPhone WebKit
         working-directory: frontend/mini-app
-        run: npx playwright test e2e/home-trend-order.spec.mjs --project=chromium --project=webkit-mobile --grep 'trend carousels hide browser scrollbars'
+        run: npx playwright test e2e/home-trend-order.spec.mjs --project=chromium --grep 'trend carousels hide browser scrollbars'
       - name: Run comprehensive Mini App audit
         working-directory: frontend/mini-app
         run: npx playwright test --project=chromium
@@ -65,8 +65,42 @@ jobs:
             frontend/mini-app/playwright-report
             frontend/mini-app/test-results
           if-no-files-found: ignore
-      - name: Run iPhone/iPad WebKit responsive and crash audit
+      - name: Upload Playwright report
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: miniapp-playwright-report-chromium
+          path: frontend/mini-app/playwright-report
+          if-no-files-found: ignore
+
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      # Keep this aligned with the npm test runtime below; browsers are preinstalled.
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --init --ipc=host
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/mini-app/package-lock.json
+      - name: Install Mini App dependencies
+        working-directory: frontend/mini-app
+        run: npm ci
+      - name: Install Playwright test runtime
+        working-directory: frontend/mini-app
+        run: npm install --no-save @playwright/test@1.56.1
+      - name: Verify Kling 4 generation journeys
+        working-directory: frontend/mini-app
+        run: npx playwright test e2e/kling4.spec.mjs --project=webkit-mobile
+      - name: Verify carousel boundaries in Chromium and iPhone WebKit
+        working-directory: frontend/mini-app
+        run: npx playwright test e2e/home-trend-order.spec.mjs --project=webkit-mobile --grep 'trend carousels hide browser scrollbars'
+      - name: Run iPhone/iPad WebKit responsive and crash audit
+        if: ${{ !cancelled() }}
         working-directory: frontend/mini-app
         run: >-
           npx playwright test
@@ -127,6 +161,23 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: miniapp-playwright-report
+          name: miniapp-playwright-report-webkit
           path: frontend/mini-app/playwright-report
           if-no-files-found: ignore
+
+  # Preserve the existing required job name and fail closed on any failed,
+  # cancelled or skipped engine. The workflow conclusion gates production.
+  e2e:
+    needs: [chromium, webkit]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require both browser audits
+        env:
+          CHROMIUM_RESULT: ${{ needs.chromium.result }}
+          WEBKIT_RESULT: ${{ needs.webkit.result }}
+        run: |
+          echo "Chromium: ${CHROMIUM_RESULT}; WebKit: ${WEBKIT_RESULT}"
+          test "${CHROMIUM_RESULT}" = success
+          test "${WEBKIT_RESULT}" = success
