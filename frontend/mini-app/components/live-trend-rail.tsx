@@ -193,7 +193,7 @@ export function LiveTrendRail({
         @media (min-width:720px) { .live-trend-rail { grid-auto-columns:minmax(230px, 310px); } }
       `}</style>
       <div className="section-title">
-        <div><span className="kicker">Тренды</span><h2>Актуальные тренды</h2></div>
+        <div><span className="kicker">Тренды</span><h2>{scope === "home" ? "Актуальные тенденции" : "Актуальные тренды"}</h2></div>
       </div>
       {error || trendError ? <div className="inline-trend-error" role="alert">
         {error || trendError}

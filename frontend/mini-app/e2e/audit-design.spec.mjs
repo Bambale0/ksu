@@ -22,22 +22,22 @@ const trendFixtures = [
   reference_requirements: { kind: 'none', min: 0, max: 0 }, prompt_hidden: true, prompt_actions_allowed: false,
 }));
 
-async function mockDesign(page, { trends = false, balance = '150.00' } = {}) {
+async function mockDesign(page, { trends = false, balance = '150.00', telegramChatConnected = false } = {}) {
   if (trends) {
     await page.route('**/mini-app/fixtures/winter-trend.mp4', (route) => route.fulfill({
       path: fileURLToPath(new URL('../../../tests/fixtures/trend-preview-portrait.mp4', import.meta.url)),
       contentType: 'video/mp4',
     }));
   }
-  await page.addInitScript(() => {
+  await page.addInitScript((telegramChatConnected) => {
     window.Telegram = { WebApp: {
       initData: 'query_id=audit-design&hash=test',
-      initDataUnsafe: { user: { id: 777, first_name: 'QA', username: 'qa_user' } },
+      initDataUnsafe: { user: { id: 777, first_name: 'QA', username: 'qa_user', allows_write_to_pm: telegramChatConnected } },
       ready() {}, expand() {}, close() {}, onEvent() {}, offEvent() {}, openLink() {},
       BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
       HapticFeedback: { impactOccurred() {}, notificationOccurred() {}, selectionChanged() {} },
     } };
-  });
+  }, telegramChatConnected);
   await page.route('**/telegram-web-app.js*', (route) => route.fulfill({ contentType: 'application/javascript', body: '' }));
   await page.route('**/api/v1/**', async (route) => {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())) return route.abort();
@@ -64,6 +64,25 @@ async function openDesign(page, route) {
   await page.goto(`/mini-app/?route=${route}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.roxy-app')).toBeVisible();
 }
+
+test('winter carousel opens on the author artwork and each promo opens its destination', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockDesign(page, { telegramChatConnected: true });
+  await openDesign(page, 'home');
+  const promo = page.locator('.promo-carousel');
+  const authors = promo.getByRole('button', { name: 'Промо для авторов' });
+  await expect(authors.locator('img')).toHaveAttribute('src', 'promo/roxy-promo-2.webp');
+  await expect(promo.getByRole('tab', { name: 'Слайд 2' })).toHaveAttribute('aria-selected', 'true');
+  await authors.click();
+  await expect(page).toHaveURL(/[?&]route=create(?:&|$)/);
+
+  await openDesign(page, 'home');
+  await promo.getByRole('button', { name: 'Предыдущий слайд' }).click();
+  const partners = promo.getByRole('button', { name: 'Партнёрские выплаты' });
+  await expect(partners.locator('img')).toHaveAttribute('src', 'promo/roxy-promo-1.webp');
+  await partners.click();
+  await expect(page).toHaveURL(/[?&]route=partners(?:&|$)/);
+});
 
 test('creation shows its own instructions instead of CSS-generated generic copy', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -261,9 +280,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 }
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`winter decorations frame media and leave controls tappable at ${viewport.width}px`, async ({ page, browserName }, testInfo) => {
+  test(`winter decorations frame media and leave controls tappable at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport);
-    await mockDesign(page, { trends: true });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockDesign(page, { trends: true, balance: '25.00', telegramChatConnected: true });
     await openDesign(page, 'home');
 
     const card = page.locator('#roxy-home-live-trends .live-trend-card');
@@ -275,14 +295,20 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(nav.getByRole('button')).toHaveText(labels);
     await expect(photo).toContainText('23');
     await expect(video).toContainText('58');
+    const photoMedia = photo.locator('img');
+    await expect.poll(() => photoMedia.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+    const promoArt = page.locator('.promo-carousel-slide img');
+    await expect.poll(() => promoArt.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+    await expect(promoArt).toHaveAttribute('src', 'promo/roxy-promo-2.webp');
+    await captureWinterView('winter-catalog-top');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('.winter-motion-fir video')).toHaveAttribute('src', /\/winter-media\/fir\.mp4\?/);
 
     // Keep sticky chrome, the first card and its price in the same captured frame.
     await photo.evaluate((node) => {
       const headerBottom = document.querySelector('.topbar').getBoundingClientRect().bottom;
       window.scrollBy(0, node.getBoundingClientRect().top - headerBottom - 50);
     });
-    const photoMedia = photo.locator('img');
-    await expect.poll(() => photoMedia.evaluate((node) => node.naturalWidth)).toBeGreaterThan(0);
 
     const points = await nav.evaluate((node) => {
       const bounds = node.getBoundingClientRect();
@@ -314,7 +340,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const create = nav.getByRole('button', { name: 'Создать' });
     await expect(create).toHaveAttribute('data-winter-art', 'ready');
     await expect.poll(() => create.locator('.winter-gold-create-art').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
-    // The latest art direction supersedes the old garland/fir design.
+    // The new photographic reference replaces the compact frost direction, without restoring duplicate header bars.
     const chrome = await page.evaluate(() => {
       const header = document.querySelector('.winter-topbar');
       const nav = document.querySelector('.roxy-nav-carousel');
@@ -334,13 +360,16 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     }
     expect(chrome.near).not.toBe(chrome.far);
     const approvedArt = [
+      [page.locator('.roxy-app'), '::before', viewport.width < 700 ? 'winter-night-portrait' : 'winter-night-landscape'],
       [page.locator('body'), '::before', 'winter-premium-snow-far'],
-      [page.locator('body'), '::after', 'winter-premium-snow-near'],
-      [header, '::before', 'winter-premium-frost'],
-      [nav, '::before', 'winter-premium-frost'],
-      [photo, null, 'winter-premium-frost'],
-      [photo, null, 'winter-premium-corner-left'],
-      [photo, null, 'winter-premium-corner-right'],
+      [page.locator('body'), '::after', 'winter-reference-snow'],
+      [header, '::before', 'winter-reference-header'],
+      [header.locator('.roxy-mark'), null, 'winter-reference-logo'],
+      [header.locator('#balance'), '::before', 'winter-reference-balance'],
+      [nav, '::before', 'winter-reference-dock'],
+      [photo, null, 'winter-reference-hero'],
+      [photo, '::before', 'winter-reference-branch'],
+      [page.locator('.promo-carousel'), '::after', 'winter-reference-hero'],
       [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'winter-premium-crystal'],
     ];
     for (const [layer, pseudo, name] of approvedArt) {
@@ -364,6 +393,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       [header, '::before'],
       [nav, '::before'],
       [photo, '::before'],
+      [page.locator('.promo-carousel'), '::after'],
     ];
     const layerStyle = (node, pseudo) => {
       const style = getComputedStyle(node, pseudo);
@@ -381,11 +411,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
     await expect(page.locator('.winter-motion video')).toHaveCount(0);
 
-    // Chromium owns screenshot artifacts; both engines verify the same behavior.
-    if (browserName === 'chromium') {
-      const screenshot = testInfo.outputPath(`winter-catalog-${viewport.width}.png`);
+    await captureWinterView('winter-catalog-trends');
+
+    async function captureWinterView(name) {
+      const screenshot = testInfo.outputPath(`${name}-${viewport.width}.png`);
       await page.screenshot({ path: screenshot, animations: 'disabled', scale: 'css' });
-      await testInfo.attach(`winter-catalog-${viewport.width}`, { path: screenshot, contentType: 'image/png' });
+      await testInfo.attach(name, { path: screenshot, contentType: 'image/png' });
     }
 
     const videoMedia = video.locator('video.winter-trend-media');
@@ -399,7 +430,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
 
 for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 414, height: 896 }, { width: 1440, height: 900 }]) {
-  test(`winter header keeps only upper frost and clear controls at ${viewport.width}px`, async ({ page }) => {
+  test(`winter header uses the single photographic top strip and clear controls at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockDesign(page, { balance: '123456789.00' });
@@ -415,8 +446,8 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
       return {
         separate: brand.right <= balance.left + 1,
         contained: brand.left >= bounds.left - 1 && balance.right <= bounds.right + 1,
-        upperFrost: topArt.backgroundImage.includes('winter-premium-frost') && topArt.pointerEvents === 'none',
-        noLowerGarland: (lower.content === 'none' || lower.content === 'normal') && lower.backgroundImage === 'none',
+        upperFrost: topArt.backgroundImage.includes('winter-reference-header') && topArt.pointerEvents === 'none',
+        noLowerGarland: !lower.backgroundImage.includes('garland') && lower.pointerEvents === 'none',
       };
     })).toEqual({ separate: true, contained: true, upperFrost: true, noLowerGarland: true });
     await header.getByRole('button', { name: 'ROXY — главная' }).click({ trial: true });
@@ -459,9 +490,20 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
     const create = nav.getByRole('button', { name: 'Создать' });
     const art = create.locator('.winter-gold-create-art');
     const clip = create.locator('.winter-motion-crystal');
+    const clipVideo = clip.locator('video');
     await expect(create).toHaveAttribute('data-winter-art', 'ready');
     await expect.poll(() => art.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
-    await expect.poll(() => clip.locator('video').evaluate(node => !!node.error)).toBe(true);
+    await expect(clipVideo).toHaveAttribute('src', /\/winter-media\/crystal\.mp4\?/);
+    // Native WebKit media can bypass request interception. Freeze the element
+    // before driving events so playback cannot race the assertions below.
+    await clipVideo.evaluate(video => {
+      video.autoplay = false;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    });
+    await clipVideo.dispatchEvent('pause');
+    await expect(clip).toHaveAttribute('data-playing', 'false');
     const getState = () => create.evaluate(node => ({
       bounds: node.getBoundingClientRect().toJSON(),
       art: getComputedStyle(node.querySelector('img')).opacity,
@@ -470,10 +512,10 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
     const baseline = await getState();
     expect(baseline.art).toBe('1');
     expect(baseline.label).toBe('1');
-    await expect(art).toHaveAttribute('src', '/mini-app/winter-media/premium-create.svg');
+    await expect(art).toHaveAttribute('src', '/mini-app/winter-media/reference-create.webp');
     const purple = await nav.evaluate(node => getComputedStyle(node.querySelector('button.active') || node.querySelector('.roxy-nav-track button')).color);
     expect(purple).not.toBe('rgb(255, 218, 132)');
-    await clip.locator('video').dispatchEvent('playing');
+    await clipVideo.dispatchEvent('playing');
     await expect(clip).toHaveAttribute('data-playing', 'true');
     expect(await getState()).toEqual(baseline);
     expect(await clip.evaluate(node => {
@@ -484,7 +526,12 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
         style.pointerEvents === 'none' && style.backgroundImage === 'none' &&
         style.clipPath !== 'none';
     })).toBe(true);
-    await clip.locator('video').dispatchEvent('pause');
+    await clipVideo.dispatchEvent('pause');
+    await expect(clip).toHaveAttribute('data-playing', 'false');
+    expect(await getState()).toEqual(baseline);
+    await clipVideo.dispatchEvent('playing');
+    await expect(clip).toHaveAttribute('data-playing', 'true');
+    await clipVideo.dispatchEvent('error');
     await expect(clip).toHaveAttribute('data-playing', 'false');
     expect(await getState()).toEqual(baseline);
     await expectCenteredCreate(nav);
@@ -498,10 +545,17 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
   });
 }
 
-test('all five user-supplied winter clips are shipped as MP4', () => {
+test('all five winter loops are valid MP4 with at least 150 encoded frames', () => {
   for (const clip of ['snow', 'fir', 'crystal', 'frame1', 'frame2']) {
     const data = readFileSync(new URL('../public/winter-media/' + clip + '.mp4', import.meta.url));
     expect(data.toString('ascii', 4, 8)).toBe('ftyp');
     expect(data.byteLength).toBeGreaterThan(10000);
+    // These are fast-start, single-video-track files. stsz stores sample count.
+    const stsz = data.indexOf(Buffer.from('stsz'));
+    expect(stsz, `${clip} sample table`).toBeGreaterThanOrEqual(4);
+    const boxSize = data.readUInt32BE(stsz - 4);
+    expect(boxSize).toBeGreaterThanOrEqual(20);
+    expect(stsz + boxSize - 4).toBeLessThanOrEqual(data.byteLength);
+    expect(data.readUInt32BE(stsz + 12), `${clip} encoded frames`).toBeGreaterThanOrEqual(150);
   }
 });

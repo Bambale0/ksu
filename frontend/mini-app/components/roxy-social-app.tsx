@@ -48,9 +48,10 @@ const ROUTES: Route[] = ["home", "feed", "catalog", "create", "ai-chat", "histor
 const MODEL_KEY = "ksu-selected-model";
 const MEDIA_FILTER_KEY = "ksu-selected-media";
 const PROMO_SLIDES = [
-  { src: "promo/roxy-promo-1.webp", title: "Промо для авторов" },
-  { src: "promo/roxy-promo-2.webp", title: "Партнёрские выплаты" },
-];
+  { src: "promo/roxy-promo-1.webp", title: "Партнёрские выплаты", route: "partners" },
+  { src: "promo/roxy-promo-2.webp", title: "Промо для авторов", route: "create" },
+] as const;
+type PromoRoute = (typeof PROMO_SLIDES)[number]["route"];
 
 type PreviewSurface = "private" | FeedSurface;
 type MediaFilter = "all" | "image" | "video" | "audio";
@@ -724,10 +725,12 @@ export function RoxySocialApp() {
   const tgUser = telegram()?.initDataUnsafe?.user;
   const avatar = tgUser?.photo_url || "";
   const openPayments = () => openWebPayments();
+  const openPromo = (next: PromoRoute) => next === "create" ? startNewGeneration() : navigate(next);
 
   return (
     <div className="roxy-app">
       <WinterMotion clip="snow" className="winter-motion-snow" />
+      <WinterMotion clip="fir" className="winter-motion-fir" />
       <RouteFeatureLoader
         route={route}
         trends={trends}
@@ -749,11 +752,11 @@ export function RoxySocialApp() {
       <main className="main-shell">
         {(route === "home" || route === "catalog") && (modelsStatus === "error" || (modelsStatus === "loaded" && !models.length)) && <section className="screen"><ModelAvailability status={modelsStatus} onRetry={() => void loadModels()} /></section>}
         {route === "home" && me && <TelegramChatConnection key={me.telegram_id} me={me} />}
-        {route === "home" && <CatalogScreen canonicalHome models={models} families={families} trends={trends} onCreate={(model) => startNewGeneration(creationMedia(model), model.id)} onOpenPartners={() => navigate("partners")} onRunTrend={(trend) => {
+        {route === "home" && <CatalogScreen canonicalHome models={models} families={families} trends={trends} onCreate={(model) => startNewGeneration(creationMedia(model), model.id)} onOpenPromo={openPromo} onRunTrend={(trend) => {
           window.location.assign(`/mini-app/trend/?id=${encodeURIComponent(trend.id)}`);
         }} />}
         {route === "feed" && <FeedScreen items={feed} sort={feedSort} setSort={setFeedSort} onRefresh={() => void loadFeed(feedSort)} onPreview={(item) => { setPreviewSurface("feed"); setPreview(item); }} />}
-        {route === "catalog" && <CatalogScreen models={models} families={families} trends={trends} onCreate={(model) => startNewGeneration(creationMedia(model), model.id)} onOpenPartners={() => navigate("partners")} onRunTrend={(trend) => {
+        {route === "catalog" && <CatalogScreen models={models} families={families} trends={trends} onCreate={(model) => startNewGeneration(creationMedia(model), model.id)} onOpenPromo={openPromo} onRunTrend={(trend) => {
           window.location.assign(`/mini-app/trend/?id=${encodeURIComponent(trend.id)}`);
         }} />}
         {route === "create" && (models.length ? <CreateScreen key={createLaunch.nonce} launch={createLaunch} models={models} families={families} me={me} onBalance={refreshMe} onCreated={(item) => { setPreviewSurface("private"); setPreview(freshestPrivateGeneration(item, latestDelivery.current.get(item.id))); }} showToast={showToast} /> : <section className="screen"><ScreenHead kicker="Создание" title="Новая работа" /><ModelAvailability status={modelsStatus} onRetry={() => void loadModels()} /></section>)}
@@ -796,13 +799,13 @@ function FeedScreen({ items, sort, setSort, onRefresh, onPreview }: { items: Fee
   </section>;
 }
 
-function CatalogScreen({ canonicalHome = false, models, families, trends, onCreate, onOpenPartners, onRunTrend }: { canonicalHome?: boolean; models: GenerationModel[]; families: GenerationModelFamily[]; trends: TrendItem[]; onCreate: (model: GenerationModel) => void; onOpenPartners: () => void; onRunTrend: (trend: TrendItem) => void | Promise<void> }) {
+function CatalogScreen({ canonicalHome = false, models, families, trends, onCreate, onOpenPromo, onRunTrend }: { canonicalHome?: boolean; models: GenerationModel[]; families: GenerationModelFamily[]; trends: TrendItem[]; onCreate: (model: GenerationModel) => void; onOpenPromo: (route: PromoRoute) => void; onRunTrend: (trend: TrendItem) => void | Promise<void> }) {
   const [media, setMedia] = useState<MediaFilter>("all");
   const [familySheet, setFamilySheet] = useState<GenerationModelFamily | null>(null);
   const byId = useMemo(() => new Map(models.map((model) => [model.id, model])), [models]);
   const filteredFamilies = media === "all" ? families : families.filter((family) => family.media_types?.includes(media));
   const filteredTrends = media === "all" || media === "audio" ? trends : trends.filter((trend) => trend.media_type === media);
-  return <section className={canonicalHome ? "screen home-screen" : "screen"}><PromoCarousel onOpenPartners={onOpenPartners} /><ScreenHead kicker="Каталог" title="Тренды и модели" copy="Начните с готового сценария или выберите модель под свою идею." />
+  return <section className={canonicalHome ? "screen home-screen" : "screen"}><PromoCarousel onOpen={onOpenPromo} /><ScreenHead kicker="Каталог" title="Тренды и модели" copy="Начните с готового сценария или выберите модель под свою идею." />
     <div className="segmented scrollable">{(["all", "image", "video", "audio"] as const).map((key) => <button key={key} type="button" className={media === key ? "active" : ""} onClick={() => setMedia(key)}>{key === "all" ? "Все" : key === "image" ? "Фото" : key === "video" ? "Видео" : "Музыка"}</button>)}</div>
     <SectionTitle kicker="Тренды" title="Готовые сценарии" />
     <TrendCarousel className="ready-trend-rail" label="Готовые сценарии">
@@ -826,13 +829,14 @@ function CatalogScreen({ canonicalHome = false, models, families, trends, onCrea
   </section>;
 }
 
-function PromoCarousel({ onOpenPartners }: { onOpenPartners: () => void }) {
-  const [active, setActive] = useState(0);
+function PromoCarousel({ onOpen }: { onOpen: (route: PromoRoute) => void }) {
+  const [active, setActive] = useState(1);
   const paused = useRef(false);
 
   useEffect(() => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const timer = window.setInterval(() => {
-      if (!paused.current) setActive((current) => (current + 1) % PROMO_SLIDES.length);
+      if (!paused.current && !reducedMotion.matches) setActive((current) => (current + 1) % PROMO_SLIDES.length);
     }, 5000);
     return () => window.clearInterval(timer);
   }, []);
@@ -841,7 +845,7 @@ function PromoCarousel({ onOpenPartners }: { onOpenPartners: () => void }) {
   const slide = PROMO_SLIDES[active];
 
   return <div className="promo-carousel" aria-label="Промо ROXY" onMouseEnter={() => { paused.current = true; }} onMouseLeave={() => { paused.current = false; }} onFocus={() => { paused.current = true; }} onBlur={() => { paused.current = false; }}>
-    <button className="promo-carousel-slide" type="button" onClick={onOpenPartners} aria-label={slide.title}>
+    <button className="promo-carousel-slide" type="button" onClick={() => onOpen(slide.route)} aria-label={slide.title}>
       <img src={slide.src} alt={slide.title} />
     </button>
     <button className="promo-carousel-arrow promo-carousel-prev" type="button" onClick={() => select(active - 1)} aria-label="Предыдущий слайд"><Icon name="chevron" size={18} /></button>
@@ -1179,7 +1183,7 @@ function BottomNav({ route, onNavigate }: { route: Route; onNavigate: (route: Ro
       aria-label={key === "create" ? label : undefined}
       data-winter-art={key === "create" && createArtReady ? "ready" : undefined}>
       <span><Icon name={icon}/></span><small>{label}</small>
-      {key === "create" ? <img ref={createArtRef} className="winter-gold-create-art" src="/mini-app/winter-media/premium-create.svg"
+      {key === "create" ? <img ref={createArtRef} className="winter-gold-create-art" src="/mini-app/winter-media/reference-create.webp"
         alt="" aria-hidden="true" draggable={false} onLoad={() => setCreateArtReady(true)}
         onError={() => setCreateArtReady(false)} /> : null}
       {key === "create" ? <WinterMotion clip="crystal" className="winter-motion-crystal" /> : null}
