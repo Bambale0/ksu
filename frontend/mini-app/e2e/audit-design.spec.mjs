@@ -314,7 +314,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const create = nav.getByRole('button', { name: 'Создать' });
     await expect(create).toHaveAttribute('data-winter-art', 'ready');
     await expect.poll(() => create.locator('.winter-gold-create-art').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
-    // The latest art direction supersedes the old garland/fir design.
+    // The new photographic reference replaces the compact frost direction, without restoring duplicate header bars.
     const chrome = await page.evaluate(() => {
       const header = document.querySelector('.winter-topbar');
       const nav = document.querySelector('.roxy-nav-carousel');
@@ -335,12 +335,14 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     expect(chrome.near).not.toBe(chrome.far);
     const approvedArt = [
       [page.locator('body'), '::before', 'winter-premium-snow-far'],
-      [page.locator('body'), '::after', 'winter-premium-snow-near'],
-      [header, '::before', 'winter-premium-frost'],
-      [nav, '::before', 'winter-premium-frost'],
-      [photo, null, 'winter-premium-frost'],
-      [photo, null, 'winter-premium-corner-left'],
-      [photo, null, 'winter-premium-corner-right'],
+      [page.locator('body'), '::after', 'winter-reference-snow'],
+      [header, '::before', 'winter-reference-header'],
+      [header.locator('.roxy-mark'), null, 'winter-reference-logo'],
+      [header.locator('#balance'), '::before', 'winter-reference-balance'],
+      [nav, '::before', 'winter-reference-dock'],
+      [photo, null, 'winter-reference-hero'],
+      [photo, '::before', 'winter-reference-branch'],
+      [page.locator('.promo-carousel'), '::after', 'winter-reference-hero'],
       [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'winter-premium-crystal'],
     ];
     for (const [layer, pseudo, name] of approvedArt) {
@@ -364,6 +366,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       [header, '::before'],
       [nav, '::before'],
       [photo, '::before'],
+      [page.locator('.promo-carousel'), '::after'],
     ];
     const layerStyle = (node, pseudo) => {
       const style = getComputedStyle(node, pseudo);
@@ -399,7 +402,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
 
 for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 414, height: 896 }, { width: 1440, height: 900 }]) {
-  test(`winter header keeps only upper frost and clear controls at ${viewport.width}px`, async ({ page }) => {
+  test(`winter header uses the single photographic top strip and clear controls at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockDesign(page, { balance: '123456789.00' });
@@ -415,7 +418,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
       return {
         separate: brand.right <= balance.left + 1,
         contained: brand.left >= bounds.left - 1 && balance.right <= bounds.right + 1,
-        upperFrost: topArt.backgroundImage.includes('winter-premium-frost') && topArt.pointerEvents === 'none',
+        upperFrost: topArt.backgroundImage.includes('winter-reference-header') && topArt.pointerEvents === 'none',
         noLowerGarland: (lower.content === 'none' || lower.content === 'normal') && lower.backgroundImage === 'none',
       };
     })).toEqual({ separate: true, contained: true, upperFrost: true, noLowerGarland: true });
@@ -470,7 +473,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
     const baseline = await getState();
     expect(baseline.art).toBe('1');
     expect(baseline.label).toBe('1');
-    await expect(art).toHaveAttribute('src', '/mini-app/winter-media/premium-create.svg');
+    await expect(art).toHaveAttribute('src', '/mini-app/winter-media/reference-create.webp');
     const purple = await nav.evaluate(node => getComputedStyle(node.querySelector('button.active') || node.querySelector('.roxy-nav-track button')).color);
     expect(purple).not.toBe('rgb(255, 218, 132)');
     await clip.locator('video').dispatchEvent('playing');
@@ -498,10 +501,17 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
   });
 }
 
-test('all five user-supplied winter clips are shipped as MP4', () => {
+test('all five winter loops are valid MP4 with at least 150 encoded frames', () => {
   for (const clip of ['snow', 'fir', 'crystal', 'frame1', 'frame2']) {
     const data = readFileSync(new URL('../public/winter-media/' + clip + '.mp4', import.meta.url));
     expect(data.toString('ascii', 4, 8)).toBe('ftyp');
     expect(data.byteLength).toBeGreaterThan(10000);
+    // These are fast-start, single-video-track files. stsz stores sample count.
+    const stsz = data.indexOf(Buffer.from('stsz'));
+    expect(stsz, `${clip} sample table`).toBeGreaterThanOrEqual(4);
+    const boxSize = data.readUInt32BE(stsz - 4);
+    expect(boxSize).toBeGreaterThanOrEqual(20);
+    expect(stsz + boxSize - 4).toBeLessThanOrEqual(data.byteLength);
+    expect(data.readUInt32BE(stsz + 12), `${clip} encoded frames`).toBeGreaterThanOrEqual(150);
   }
 });
