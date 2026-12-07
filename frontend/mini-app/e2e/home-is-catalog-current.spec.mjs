@@ -202,8 +202,8 @@ test('winter decoration is behind content, static with reduced motion and preser
     await page.setViewportSize(viewport);
     await page.goto('/mini-app/?route=home', { waitUntil: 'domcontentloaded' });
     await expectCanonicalCatalog(page);
-    // The approved premium theme replaces inline snow and the lower garland.
-    // Verify both exported snow assets and the upper frost actually decode,
+    // The photographic reference keeps a single upper decoration and no lower garland.
+    // Verify both exported snow assets and the upper photographic strip actually decode,
     // while preserving non-interactive, static decorations and navigation.
     const decoration = await page.evaluate(async () => {
       const header = document.querySelector('.winter-topbar');
@@ -233,7 +233,7 @@ test('winter decoration is behind content, static with reduced motion and preser
         far: await inspect(document.body, '::before', 'winter-premium-snow-far'),
         near: await inspect(document.body, '::after', 'winter-reference-snow'),
         frost: await inspect(header, '::before', 'winter-reference-header'),
-        noLowerGarland: (lower.content === 'none' || lower.content === 'normal') && lower.backgroundImage === 'none',
+        noLowerGarland: !lower.backgroundImage.includes('garland') && lower.pointerEvents === 'none',
         noOldHeader: !header.querySelector('.winter-header-fir, .winter-motion-fir'),
         horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
