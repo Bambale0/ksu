@@ -202,8 +202,8 @@ test('winter decoration is behind content, static with reduced motion and preser
     await page.setViewportSize(viewport);
     await page.goto('/mini-app/?route=home', { waitUntil: 'domcontentloaded' });
     await expectCanonicalCatalog(page);
-    // The approved premium theme replaces inline snow and the lower garland.
-    // Verify both exported snow assets and the upper frost actually decode,
+    // Verify both exported snow assets and the responsive photographic upper art
+    // actually decode; the obsolete lower garland remains absent,
     // while preserving non-interactive, static decorations and navigation.
     const decoration = await page.evaluate(async () => {
       const header = document.querySelector('.winter-topbar');
@@ -233,6 +233,7 @@ test('winter decoration is behind content, static with reduced motion and preser
         far: await inspect(document.body, '::before', 'winter-premium-snow-far'),
         near: await inspect(document.body, '::after', 'winter-premium-snow-near'),
         frost: await inspect(header, '::before', 'winter-premium-frost'),
+        photographic: await inspect(header, '::before', innerWidth <= 600 ? 'winter-festive-header-mobile' : 'winter-festive-header-wide'),
         noLowerGarland: (lower.content === 'none' || lower.content === 'normal') && lower.backgroundImage === 'none',
         noOldHeader: !header.querySelector('.winter-header-fir, .winter-motion-fir'),
         horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -242,7 +243,7 @@ test('winter decoration is behind content, static with reduced motion and preser
     expect(decoration.near.background).toContain('winter-premium-snow-near');
     expect(decoration.frost.background).toContain('winter-premium-frost');
     expect(decoration.far.background).not.toBe(decoration.near.background);
-    for (const layer of [decoration.far, decoration.near, decoration.frost]) {
+    for (const layer of [decoration.far, decoration.near, decoration.frost, decoration.photographic]) {
       expect(layer.decoded).toBe(true);
       expect(layer.pointerEvents).toBe('none');
       expect(layer.animationName).toBe('none');

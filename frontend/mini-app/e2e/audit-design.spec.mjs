@@ -314,7 +314,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const create = nav.getByRole('button', { name: 'Создать' });
     await expect(create).toHaveAttribute('data-winter-art', 'ready');
     await expect.poll(() => create.locator('.winter-gold-create-art').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
-    // The latest art direction supersedes the old garland/fir design.
+    // Photographic ROXY artwork supersedes the compact vector-only frost.
+    // The old duplicate garlands and legacy header elements must stay absent.
     const chrome = await page.evaluate(() => {
       const header = document.querySelector('.winter-topbar');
       const nav = document.querySelector('.roxy-nav-carousel');
@@ -337,11 +338,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       [page.locator('body'), '::before', 'winter-premium-snow-far'],
       [page.locator('body'), '::after', 'winter-premium-snow-near'],
       [header, '::before', 'winter-premium-frost'],
+      [header, '::before', viewport.width <= 600 ? 'winter-festive-header-mobile' : 'winter-festive-header-wide'],
       [nav, '::before', 'winter-premium-frost'],
+      [nav, '::before', 'winter-festive-header-wide'],
+      [nav, '::after', 'winter-festive-snow'],
       [photo, null, 'winter-premium-frost'],
+      [photo, null, 'winter-festive-snow'],
       [photo, null, 'winter-premium-corner-left'],
       [photo, null, 'winter-premium-corner-right'],
-      [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'winter-premium-crystal'],
+      [page.locator('#roxy-home-live-trends .section-title h2'), '::after', 'winter-festive-bells'],
     ];
     for (const [layer, pseudo, name] of approvedArt) {
       const loaded = await layer.evaluate(async (node, { pseudo, name }) => {
@@ -399,7 +404,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
 
 
 for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 414, height: 896 }, { width: 1440, height: 900 }]) {
-  test(`winter header keeps only upper frost and clear controls at ${viewport.width}px`, async ({ page }) => {
+  test(`winter header keeps photographic art above clear controls at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockDesign(page, { balance: '123456789.00' });
@@ -416,9 +421,11 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
         separate: brand.right <= balance.left + 1,
         contained: brand.left >= bounds.left - 1 && balance.right <= bounds.right + 1,
         upperFrost: topArt.backgroundImage.includes('winter-premium-frost') && topArt.pointerEvents === 'none',
+        photographicArt: topArt.backgroundImage.includes(innerWidth <= 600 ? 'winter-festive-header-mobile' : 'winter-festive-header-wide'),
+        artAboveControls: bounds.top + parseFloat(topArt.top) + parseFloat(topArt.height) <= Math.min(brand.top, balance.top) + 1,
         noLowerGarland: (lower.content === 'none' || lower.content === 'normal') && lower.backgroundImage === 'none',
       };
-    })).toEqual({ separate: true, contained: true, upperFrost: true, noLowerGarland: true });
+    })).toEqual({ separate: true, contained: true, upperFrost: true, photographicArt: true, artAboveControls: true, noLowerGarland: true });
     await header.getByRole('button', { name: 'ROXY — главная' }).click({ trial: true });
     await header.locator('#balance').click({ trial: true });
   });

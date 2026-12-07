@@ -1,4 +1,4 @@
-/* ROXY premium winter: restrained violet glass, prismatic ice and depth.
+/* ROXY festive winter: photographic violet fir, snow and silver-lilac bells.
    Decorative layers are independent of real media and controls. */
 :root {
   --winter-frame: rgba(192, 159, 255, .46);
@@ -6,7 +6,7 @@
   --winter-bevel: inset 0 1px 0 #e4d1ff24, inset 0 -2px 0 #02040680, 0 7px 20px #0006;
   --winter-ice: #e0caff;
   --winter-crystal: linear-gradient(145deg, #9274d6, #37245f 50%, #19132c);
-  --roxy-holiday-header-art: clamp(26px, 8vw, 42px);
+  --roxy-holiday-header-art: clamp(52px, 14vw, 72px);
 }
 body {
   background: radial-gradient(ellipse at 50% 0%, #9b5cff30, transparent 32rem), linear-gradient(180deg,#140d20,#080711 70%,#090814);
@@ -24,7 +24,8 @@ body::after {
   background-image: url("./winter-premium-snow-near.svg");
   opacity: .68;
 }
-/* Compact upper frost accent reserves space; the brand/balance row stays sticky. */
+/* One responsive photographic garland reserves its own upper strip.
+   No lower garland, oversized gifts or overlap with the sticky controls. */
 .roxy-app > .winter-topbar {
   top: calc(-1 * var(--roxy-holiday-header-art));
   padding-top: calc(12px + var(--tg-safe-top) + var(--roxy-holiday-header-art));
@@ -40,11 +41,21 @@ body::after {
   left: 0;
   right: 0;
   height: var(--roxy-holiday-header-art);
-  background: url("./winter-premium-frost.svg") center top / min(100%, 720px) 100% no-repeat;
+  background:
+    url("./winter-festive-bells.webp") center 55% / auto 64% no-repeat,
+    url("./winter-festive-header-wide.webp") center top / min(100%, 960px) 100% no-repeat,
+    url("./winter-premium-frost.svg") center bottom / min(100%, 720px) 6px no-repeat;
   pointer-events: none;
   animation: roxy-gold-fir 8s ease-in-out infinite;
 }
 @keyframes roxy-gold-fir { 0%,100% { opacity: .88; } 50% { opacity: 1; } }
+@media (max-width: 600px) {
+  .roxy-app > .winter-topbar::before {
+    background:
+      url("./winter-festive-header-mobile.webp") center top / 100% 100% no-repeat,
+      url("./winter-premium-frost.svg") center bottom / 100% 5px no-repeat;
+  }
+}
 .roxy-app > .winter-topbar .brand > .roxy-mark {
   border-radius: 12px;
   border-color: #b784ff72;
@@ -73,18 +84,22 @@ body::after {
 }
 .bottom-nav.roxy-nav-carousel::before {
   top: 0;
-  height: 9px;
+  height: 12px;
   inset-inline: 10px;
-  background: url("./winter-premium-frost.svg") center top / min(100%, 520px) 100% no-repeat;
+  background:
+    url("./winter-festive-header-wide.webp") center top / auto 12px repeat-x,
+    url("./winter-premium-frost.svg") center bottom / min(100%, 520px) 4px no-repeat;
   box-shadow: none;
   animation: roxy-gold-dock-lights 6s ease-in-out infinite;
 }
 @keyframes roxy-gold-dock-lights { 0%,100% { opacity: .45; } 45% { opacity: .95; } 66% { opacity: .65; } }
 .bottom-nav.roxy-nav-carousel::after {
-  height: 1px;
+  height: 6px;
   bottom: 1px;
-  background: linear-gradient(90deg,transparent,#a88be180 37%,#e0caffb0 50%,#a88be180 63%,transparent);
-  opacity: .64;
+  background:
+    url("./winter-festive-snow.webp") center bottom / 100% 6px no-repeat,
+    linear-gradient(90deg,transparent,#a88be180 37%,#e0caffb0 50%,#a88be180 63%,transparent);
+  opacity: .82;
 }
 .roxy-nav-carousel .roxy-nav-track > button { color: #d1c6e2; }
 .roxy-nav-carousel .roxy-nav-track > button.active {
@@ -140,12 +155,13 @@ body::after {
 @keyframes roxy-gold-crystal-light { 0%,100% { opacity: .46; transform: scale(.96); } 50% { opacity: .85; transform: scale(1.02); } }
 .bottom-nav.roxy-nav-carousel > button.central:active > .winter-gold-create-art { transform: translateX(-50%) scale(.97); }
 
-/* Prismatic bevel: two detailed corners, narrow frost line and subtle depth.
+/* Photographic snow in the prismatic bevel, with two icy corners and depth.
    All decoration stays in the bezel, never on top of customer media. */
 .winter-trend-frame {
   --winter-trend-inset: 8px;
   border-color: #a68ae380;
   background:
+    url("./winter-festive-snow.webp") center top / 100% 8px no-repeat,
     url("./winter-premium-frost.svg") center top / 100% 9px no-repeat,
     url("./winter-premium-corner-left.svg") left top / 46px 46px no-repeat,
     url("./winter-premium-corner-right.svg") right top / 46px 46px no-repeat,
@@ -154,7 +170,9 @@ body::after {
 }
 .winter-trend-frame::before { background: linear-gradient(90deg,transparent,#ecdbff 55%,#fff 68%,transparent); }
 .live-trend-section .section-title h2::after {
-  background: url("./winter-premium-crystal.svg") center / contain no-repeat;
+  width: 30px;
+  height: 22px;
+  background: url("./winter-festive-bells.webp") center / contain no-repeat;
 }
 .winter-trend-frame .live-trend-edit,
 .winter-trend-frame .live-trend-delete {
