@@ -742,7 +742,6 @@ export function RoxySocialApp() {
           <RoxyMark />
           <span className="brand-copy"><strong>ROXY</strong><small>Студия творчества</small></span>
         </button>
-        <span className="winter-header-fir" aria-hidden="true" />
         <button id="balance" className="balance-button" type="button" onClick={openPayments}>
           <span>Баланс</span><strong>{me ? `${compact(me.balance_rox)} ROX` : "—"}</strong>
         </button>

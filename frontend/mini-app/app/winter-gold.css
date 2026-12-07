@@ -42,15 +42,6 @@ body::after {
   animation: roxy-gold-fir 8s ease-in-out infinite;
 }
 @keyframes roxy-gold-fir { 0%,100% { opacity: .88; } 50% { opacity: 1; } }
-.roxy-app > .winter-topbar::after {
-  inset: auto 0 0;
-  height: 12px;
-  background: url("./winter-gold-garland.webp") center bottom / auto 12px repeat-x;
-}
-.winter-header-fir {
-  height: 26px;
-  background: url("./winter-gold-garland.webp") center / contain no-repeat;
-}
 .roxy-app > .winter-topbar .brand > .roxy-mark {
   border-radius: 12px;
   border-color: #b784ff72;

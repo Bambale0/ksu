@@ -106,28 +106,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   backdrop-filter: blur(22px) saturate(130%);
 }
 
-/* Let the fir shrink with the actual space between the header controls. */
+/* Keep the brand and balance row clear; the winter artwork is above it. */
 .roxy-app > .winter-topbar {
   background: linear-gradient(180deg, #261737, #110d22 74%);
-}
-.winter-header-fir {
-  flex: 1;
-  min-width: 0;
-  max-width: 440px;
-  height: 40px;
-  margin-inline: auto;
-  background: url("./winter-approved-garland.webp") center / contain no-repeat;
-  pointer-events: none;
-  animation: roxy-winter-fir 12s ease-in-out infinite;
-}
-.winter-topbar::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 10px;
-  background: var(--winter-garland) repeat-x top left / 144px 10px;
-  pointer-events: none;
-  animation: roxy-winter-lights 6s ease-in-out infinite;
 }
 .roxy-app > .winter-topbar .brand > .roxy-mark {
   position: relative;
@@ -141,18 +122,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 /* The approved ornament already contains RX. The adjacent accessible
    ROXY label and button name are unchanged. */
 .roxy-app > .winter-topbar .brand > .roxy-mark > span { visibility: hidden; }
-@keyframes roxy-winter-fir {
-  0%, 100% { transform: rotate(-1deg); }
-  50% { transform: rotate(1deg); }
-}
 @keyframes roxy-winter-lights {
   0%, 100% { opacity: .52; }
   45% { opacity: 1; }
   62% { opacity: .72; }
   76% { opacity: .94; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .winter-header-fir, .winter-topbar::after { animation: none; }
 }
 
 .brand {

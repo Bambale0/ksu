@@ -318,8 +318,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       [page.locator('body'), '::after', 'snow-field'],
       [header, '::before', 'fir'],
       [header, null, 'snow'],
-      [header, '::after', 'garland'],
-      [header.locator('.winter-header-fir'), null, 'garland'],
       [nav, null, 'nav'],
       [nav, '::before', 'garland'],
       [nav, '::after', 'garland'],
@@ -346,9 +344,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const layers = [
       [page.locator('body'), '::before'],
       [page.locator('body'), '::after'],
-      [header.locator('.winter-header-fir'), null],
       [header, '::before'],
-      [header, '::after'],
       [nav, '::before'],
       [photo, '::before'],
     ];
@@ -384,21 +380,32 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
   });
 }
 
-test('winter fir fits between the header controls with a long balance', async ({ page }) => {
-  await page.setViewportSize({ width: 414, height: 896 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await mockDesign(page, { balance: '123456789.00' });
-  await openDesign(page, 'home');
 
-  const fir = page.locator('.winter-header-fir');
-  await expect(fir).toBeVisible();
-  expect(await fir.evaluate((node) => {
-    const firBounds = node.getBoundingClientRect();
-    const brand = node.previousElementSibling.getBoundingClientRect();
-    const balance = node.nextElementSibling.getBoundingClientRect();
-    return firBounds.left >= brand.right && firBounds.right <= balance.left;
-  })).toBe(true);
-});
+for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 414, height: 896 }, { width: 1440, height: 900 }]) {
+  test(`winter header keeps only upper fir and clear controls at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockDesign(page, { balance: '123456789.00' });
+    await openDesign(page, 'home');
+    const header = page.locator('.winter-topbar');
+    await expect(header.locator('.winter-header-fir')).toHaveCount(0);
+    expect(await header.evaluate(node => {
+      const brand = node.querySelector('.brand').getBoundingClientRect();
+      const balance = node.querySelector('#balance').getBoundingClientRect();
+      const bounds = node.getBoundingClientRect();
+      const topArt = getComputedStyle(node, '::before');
+      const lower = getComputedStyle(node, '::after');
+      return {
+        separate: brand.right <= balance.left + 1,
+        contained: brand.left >= bounds.left - 1 && balance.right <= bounds.right + 1,
+        upperFir: topArt.backgroundImage.includes('winter-gold-fir') && topArt.pointerEvents === 'none',
+        noLowerGarland: (lower.content === 'none' || lower.content === 'normal') && lower.backgroundImage === 'none',
+      };
+    })).toEqual({ separate: true, contained: true, upperFir: true, noLowerGarland: true });
+    await header.getByRole('button', { name: 'ROXY — главная' }).click({ trial: true });
+    await header.locator('#balance').click({ trial: true });
+  });
+}
 
 // Verify MP4 delivery and fallback rather than pretending source clips are 4K.
 test('winter video layers load independently and never block navigation', async ({ page }) => {

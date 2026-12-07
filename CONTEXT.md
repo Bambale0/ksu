@@ -1,5 +1,7 @@
 ## Active Fix — approved ROXY winter artwork (2026-12-06)
 
+- 2026-12-07 screenshot follow-up: remove obsolete center and lower header garlands, preserve upper violet fir, snow separator and bottom dock. Same PR #698, no parallel branch. New exact-head checks required.
+
 - 2026-12-07 user approved the winter composition but requested violet/lilac rather than yellow/gold, plus Create button fix (#697). Baseline d5a39270967289a3104d8dbb216994b6ecb1b69b. See [execution ledger](docs/agents/EXECUTION/roxy-approved-winter-art-20261206.md). Original assets recolored in place; playback must not replace the wide crystal. CI/review/live device validation pending.
 
 - 2026-12-07 user supplied actual MP4 clips. Native H.264 decorative layers replace synthetic animated WebP usage; original static artwork remains fallback. See execution ledger; exact-head CI/review/visual/production checks pending.
