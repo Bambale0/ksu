@@ -2,7 +2,7 @@ name: Deploy Production
 
 on:
   workflow_run:
-    workflows: ["CI"]
+    workflows: ["Mini App Playwright E2E"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
        github.event.workflow_run.event == 'push') ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 90
     environment: production
 
     steps:
@@ -83,7 +83,7 @@ jobs:
             "ROXY E2E"
             "ROXY Release Gate"
           )
-          deadline=$((SECONDS + 1500))
+          deadline=$((SECONDS + 3600))
 
           api_header=(
             -H "Authorization: Bearer ${GH_TOKEN}"

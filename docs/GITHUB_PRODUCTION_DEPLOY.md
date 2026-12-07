@@ -4,7 +4,7 @@
 
 ## Trigger and exact-SHA gate
 
-Automatic deployment starts after the `CI` workflow completes successfully for a `push` to `main`.
+Automatic deployment starts after the `Mini App Playwright E2E` workflow completes successfully for a `push` to `main`. Chromium and WebKit run concurrently on separate runners, each with a 45-minute job budget; the original `e2e` required job succeeds only if both engines succeed. Every existing browser scenario remains required. A failed or cancelled engine can be retried independently, and completion of the successful Playwright workflow starts deployment automatically. The deployment still waits for all six exact-main push workflows, with a bounded 60-minute wait and 90-minute job budget. If another required workflow fails or is cancelled, no deployment occurs; after resolving it, use the normal manual dispatch or rerun the failed deployment.
 
 The deployment then waits for all production gates for the exact same commit:
 

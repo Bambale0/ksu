@@ -17,7 +17,7 @@ def _workflow() -> str:
 def test_production_deploy_waits_for_exact_main_green_sha() -> None:
     workflow = _workflow()
     for token in (
-        'workflows: ["CI"]',
+        'workflows: ["Mini App Playwright E2E"]',
         "github.event.workflow_run.conclusion == 'success'",
         '"CI"',
         '"Admin Console"',
@@ -181,3 +181,32 @@ def test_production_deploy_fails_closed_before_changing_checkout_or_credentials(
     assert "Generated persistent ADMIN_SECURITY_KEY" not in workflow
     assert "/dev/urandom" not in workflow
     assert "chmod 600 .env" not in workflow
+
+def test_playwright_browsers_run_independently_and_required_gate_fails_closed() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "miniapp-playwright.yml").read_text(encoding="utf-8")
+    chromium, webkit, gate = re.split(r"^  (?:webkit|e2e):\s*$", workflow, flags=re.M)
+    assert "\n  chromium:\n" in chromium
+    assert "--project=chromium" in chromium
+    assert "--project=webkit-mobile" not in chromium
+    assert "--project=webkit-mobile" in webkit
+    assert "--project=chromium" not in webkit
+    assert "needs:" not in chromium and "needs:" not in webkit
+    assert "needs: [chromium, webkit]" in gate
+    assert "if: ${{ always() }}" in gate
+    for engine in ("chromium", "webkit"):
+        assert f"needs.{engine}.result" in gate
+        assert f'test "${{{engine.upper()}_RESULT}}" = success' in gate
+    assert "continue-on-error" not in workflow
+    assert "miniapp-playwright-report-chromium" in chromium
+    assert "miniapp-playwright-report-webkit" in webkit
+
+
+def test_deploy_starts_on_browser_gate_and_preserves_a_bounded_wait() -> None:
+    workflow = _workflow()
+    assert 'workflows: ["Mini App Playwright E2E"]' in workflow
+    assert "github.event.workflow_run.event == 'push'" in workflow
+    assert "deadline=$((SECONDS + 3600))" in workflow
+    assert "timeout-minutes: 90" in workflow
+    assert 'if (( failed )); then' in workflow
+    assert 'if (( waiting == 0 )); then' in workflow
+    assert 'Timed out waiting for required production gates.' in workflow
