@@ -672,7 +672,8 @@ test('prompt length rejection explains the limit in live feedback, history and p
       : { ...task(TREND_TASK_ID, 'failed'), error: 'prompt_too_long:max_length=4000' },
   });
   await page.goto('/mini-app/?route=history&generation=' + TREND_TASK_ID);
-  await expect(page.getByRole('status')).toContainText(message, { timeout: 15000 });
+  const toast = page.locator('.toast').and(page.getByRole('status'));
+  await expect(toast).toContainText(message, { timeout: 15000 });
   await expect(page.locator('.history-card').first()).toContainText(message);
   await expect(page.locator('.preview-card')).toContainText(message);
   expect(counts.creates()).toBe(0);
