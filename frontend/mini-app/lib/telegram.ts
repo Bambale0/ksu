@@ -24,6 +24,7 @@ export type TelegramWebApp = {
   contentSafeAreaInset?: { top?: number; bottom?: number; left?: number; right?: number };
   ready?: () => void;
   expand?: () => void;
+  disableVerticalSwipes?: () => void;
   close?: () => void;
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
@@ -391,6 +392,18 @@ export function initTelegram(): TelegramWebApp | null {
 
   tg.ready?.();
   tg.expand?.();
+  try {
+    // Native Telegram 7.7+ can otherwise intercept scrolling in long lists.
+    // The app header still supports deliberate minimize/close gestures.
+    if (recoveredInitData && recoveredInitData !== getBrowserInitData()
+      && !isWebSessionAuthenticated()
+      && typeof tg.disableVerticalSwipes === "function"
+      && tg.isVersionAtLeast?.("7.7") !== false) {
+      tg.disableVerticalSwipes();
+    }
+  } catch {
+    // Missing or failing optional native APIs must not interrupt startup.
+  }
   try {
     tg.setHeaderColor?.("#0B0B10");
     tg.setBackgroundColor?.("#0B0B10");
