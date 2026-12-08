@@ -22,6 +22,10 @@ export function TrendPreviewMedia({ className, mediaType, url, thumbnailUrl, con
   const [poster, setPoster] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const imageKey = JSON.stringify([url, thumbnailUrl]);
+  const [activatedImageKey, setActivatedImageKey] = useState<string | null>(null);
+  const imageActivated = activatedImageKey === imageKey;
   const retryTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -29,9 +33,32 @@ export function TrendPreviewMedia({ className, mediaType, url, thumbnailUrl, con
     setImageRetry(0);
     setPoster(null);
     return () => {
-      if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
+      if (retryTimer.current !== null) {
+        window.clearTimeout(retryTimer.current);
+        retryTimer.current = null;
+      }
     };
   }, [thumbnailUrl, url]);
+
+  useEffect(() => {
+    if (mediaType === "video" || imageActivated) return;
+    const image = imageRef.current;
+    if (!image) return;
+    // Native lazy loading may prefetch far outside the viewport. Keep the
+    // URL absent until the same near-viewport margin as video previews.
+    if (typeof IntersectionObserver === "undefined") {
+      setActivatedImageKey(imageKey);
+      return;
+    }
+    let active = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!active || !entry?.isIntersecting) return;
+      setActivatedImageKey(imageKey);
+      observer.disconnect();
+    }, { rootMargin: "120px" });
+    observer.observe(image);
+    return () => { active = false; observer.disconnect(); };
+  }, [mediaType, imageKey, imageActivated]);
 
   useEffect(() => {
     if (mediaType !== "video") return;
@@ -97,13 +124,14 @@ export function TrendPreviewMedia({ className, mediaType, url, thumbnailUrl, con
   }
 
   return <img
+    ref={imageRef}
     className={className}
-    src={thumbnailUrl && !thumbnailFailed ? retryUrl(thumbnailUrl, imageRetry) : url}
+    src={imageActivated ? (thumbnailUrl && !thumbnailFailed ? retryUrl(thumbnailUrl, imageRetry) : url) : undefined}
     alt=""
     loading="lazy"
     decoding="async"
     onError={() => {
-      if (!thumbnailUrl || thumbnailFailed || retryTimer.current !== null) return;
+      if (!imageActivated || !thumbnailUrl || thumbnailFailed || retryTimer.current !== null) return;
       if (imageRetry >= 3) {
         setThumbnailFailed(true);
       } else {
