@@ -15,6 +15,7 @@ import type { TrendUserField, UiField, TrendReferenceSchema } from "@/lib/types"
 import { inferTemplateFieldType } from "@/lib/trend-user-fields";
 import {
   trendAdminApi,
+  clearTrendCollectionTarget,
   TREND_EDIT_EVENT,
   TREND_UPDATED_EVENT,
   type TrendAdminImageStep,
@@ -468,6 +469,7 @@ function WorkflowInputEditor({
 export function InlineTrendAdmin() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [host, setHost] = useState<HTMLElement | null>(null);
+  const [quickHost, setQuickHost] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [items, setItems] = useState<TrendAdminItem[]>([]);
@@ -503,6 +505,9 @@ export function InlineTrendAdmin() {
   useEffect(() => {
     if (!isAdmin) return;
     const sync = () => {
+      // The live rail owns a stable React slot above the folder list. Keep the
+      // legacy manager in its original header for existing folder workflows.
+      setQuickHost(document.querySelector<HTMLElement>(".main-shell > .screen [data-inline-trend-quick-host]"));
       // The feature hub changes/reorders the legacy trend section while the
       // catalog hydrates. A portal inside that section can disappear mid-tap
       // on WebKit, dropping the dialog-opening click. Anchor to the stable
@@ -1071,6 +1076,16 @@ export function InlineTrendAdmin() {
   if (!isAdmin) return null;
 
   return <>
+    {quickHost ? createPortal(
+      <button className="inline-trend-add-button inline-trend-quick-add-button" type="button" disabled={saving || uploading} onClick={() => {
+        // Global creation follows the selected hashtags, never a stale folder.
+        clearTrendCollectionTarget();
+        requestedEdit.current = null;
+        setOpen(true);
+        beginCreate();
+      }} aria-label="Добавить тренд"><span>＋</span> Добавить тренд</button>,
+      quickHost,
+    ) : null}
     {host ? createPortal(
       <button className="inline-trend-add-button" type="button" onClick={() => setOpen(true)} aria-label="Управлять трендами">
         <span>＋</span> Добавить
@@ -1135,6 +1150,8 @@ export function InlineTrendAdmin() {
         <header className="inline-trend-form-head"><div><span className="kicker">{editingId ? "Редактирование" : "Новый тренд"}</span><h2>{editingId ? draft.title || "Тренд" : "Добавить тренд"}</h2></div><button type="button" onClick={() => { draftVersion.current += 1; setFormOpen(false); }} aria-label="Закрыть">×</button></header>
 
         {error ? <div className="inline-trend-error" role="alert">{error}</div> : null}
+        {loading && !models.length ? <p role="status">Загружаю модели…</p> : null}
+        {loadError ? <div className="inline-trend-error" role="alert">{loadError} <button className="inline-trend-secondary" type="button" disabled={loading} onClick={() => void refresh()}>Обновить</button></div> : null}
 
         <label><span>Название</span><input value={draft.title} maxLength={80} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} placeholder="Например, Киношный портрет" required /></label>
         <label><span>Описание</span><textarea value={draft.description} maxLength={240} rows={2} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} placeholder="Что получит пользователь" /></label>
@@ -1310,6 +1327,7 @@ export function InlineTrendAdmin() {
       [data-inline-trend-admin-host] { display:flex; align-items:center; margin-left:auto; }
       .inline-trend-add-button { border:1px solid rgba(198,120,255,.42); background:rgba(155,74,255,.16); color:#d99aff; border-radius:999px; padding:9px 13px; font:700 13px/1 inherit; box-shadow:0 0 24px rgba(173,83,255,.16); }
       .inline-trend-add-button span { font-size:17px; line-height:0; margin-right:3px; }
+      .inline-trend-quick-add-button { display:block; width:100%; min-height:44px; margin:0; text-align:center; }
       .inline-trend-admin-overlay,.inline-trend-form-overlay { position:fixed; inset:0; z-index:140; background:rgba(2,1,5,.78); backdrop-filter:blur(12px); display:flex; justify-content:center; align-items:flex-end; }
       .inline-trend-form-overlay { z-index:150; }
       .inline-trend-admin-panel,.inline-trend-form { width:min(100%,720px); max-height:94dvh; overflow:auto; background:#0b0910; border:1px solid rgba(255,255,255,.1); border-radius:24px 24px 0 0; padding:18px 16px calc(24px + env(safe-area-inset-bottom)); box-shadow:0 -20px 80px rgba(0,0,0,.5); }
