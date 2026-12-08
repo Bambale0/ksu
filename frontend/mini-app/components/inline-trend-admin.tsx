@@ -15,6 +15,7 @@ import type { TrendUserField, UiField, TrendReferenceSchema } from "@/lib/types"
 import { inferTemplateFieldType } from "@/lib/trend-user-fields";
 import {
   trendAdminApi,
+  clearTrendCollectionTarget,
   TREND_EDIT_EVENT,
   TREND_UPDATED_EVENT,
   type TrendAdminImageStep,
@@ -468,6 +469,8 @@ function WorkflowInputEditor({
 export function InlineTrendAdmin() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [host, setHost] = useState<HTMLElement | null>(null);
+  const [quickHosts, setQuickHosts] = useState<HTMLElement[]>([]);
+  const [quickCreate, setQuickCreate] = useState(false);
   const [open, setOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [items, setItems] = useState<TrendAdminItem[]>([]);
@@ -503,6 +506,10 @@ export function InlineTrendAdmin() {
   useEffect(() => {
     if (!isAdmin) return;
     const sync = () => {
+      // The live rail owns a stable React slot above the folder list. Keep the
+      // legacy manager in its original header for existing folder workflows.
+      const nextQuickHosts = Array.from(document.querySelectorAll<HTMLElement>("#roxy-home-live-trends [data-inline-trend-quick-host], #roxy-live-trends [data-inline-trend-quick-host]"));
+      setQuickHosts(current => current.length === nextQuickHosts.length && current.every((node, index) => node === nextQuickHosts[index]) ? current : nextQuickHosts);
       // The feature hub changes/reorders the legacy trend section while the
       // catalog hydrates. A portal inside that section can disappear mid-tap
       // on WebKit, dropping the dialog-opening click. Anchor to the stable
@@ -570,6 +577,7 @@ export function InlineTrendAdmin() {
       event.preventDefault();
       draftVersion.current += 1;
       requestedEdit.current = id;
+      setQuickCreate(false);
       setFormOpen(false);
       setError("");
       if (open) void refresh();
@@ -627,6 +635,7 @@ export function InlineTrendAdmin() {
   const workflowVideoModels = models.filter((model) => workflowModelSupportsI2V(model) || (draft.mode === "workflow" && model.id === draft.video.modelId));
 
   const beginCreate = () => {
+    setQuickCreate(false);
     draftVersion.current += 1;
     setUploading(false);
     const modelId = models[0]?.id || "";
@@ -645,6 +654,7 @@ export function InlineTrendAdmin() {
   };
 
   const beginEdit = (item: TrendAdminItem, duplicate = false) => {
+    setQuickCreate(false);
     draftVersion.current += 1;
     setUploading(false);
     setOpen(true);
@@ -1071,8 +1081,20 @@ export function InlineTrendAdmin() {
   if (!isAdmin) return null;
 
   return <>
+    {quickHosts.map(quickHost => createPortal(
+      <button className="inline-trend-quick-add-button" type="button" disabled={saving || uploading} onClick={() => {
+        // Global creation follows the selected hashtags, never a stale folder.
+        clearTrendCollectionTarget();
+        requestedEdit.current = null;
+        setOpen(true);
+        beginCreate();
+        setQuickCreate(true);
+      }} aria-label="Добавить тренд"><span>＋</span> Добавить тренд</button>,
+      quickHost,
+      quickHost.closest("#roxy-home-live-trends") ? "quick-home" : "quick-catalog",
+    ))}
     {host ? createPortal(
-      <button className="inline-trend-add-button" type="button" onClick={() => setOpen(true)} aria-label="Управлять трендами">
+      <button className="inline-trend-add-button" type="button" onClick={() => { setQuickCreate(false); setOpen(true); }} aria-label="Управлять трендами">
         <span>＋</span> Добавить
       </button>,
       host,
@@ -1135,6 +1157,8 @@ export function InlineTrendAdmin() {
         <header className="inline-trend-form-head"><div><span className="kicker">{editingId ? "Редактирование" : "Новый тренд"}</span><h2>{editingId ? draft.title || "Тренд" : "Добавить тренд"}</h2></div><button type="button" onClick={() => { draftVersion.current += 1; setFormOpen(false); }} aria-label="Закрыть">×</button></header>
 
         {error ? <div className="inline-trend-error" role="alert">{error}</div> : null}
+        {quickCreate && loading && !models.length ? <p role="status">Загружаю модели…</p> : null}
+        {quickCreate && loadError ? <div className="inline-trend-error" role="alert">{loadError} <button className="inline-trend-secondary" type="button" disabled={loading} onClick={() => void refresh()}>Обновить</button></div> : null}
 
         <label><span>Название</span><input value={draft.title} maxLength={80} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} placeholder="Например, Киношный портрет" required /></label>
         <label><span>Описание</span><textarea value={draft.description} maxLength={240} rows={2} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} placeholder="Что получит пользователь" /></label>
@@ -1145,7 +1169,7 @@ export function InlineTrendAdmin() {
         </select><small>«Фото → Видео»: пользователь сначала создаёт фото, затем оживляет его отдельным запуском.</small></label>
 
         <div className="inline-trend-two-cols">
-          {draft.mode === "legacy" ? <label><span>Модель</span><select value={draft.modelId} onChange={(event) => chooseModel(event.target.value)} disabled={uploading} required><option value="">Выберите модель</option>{["image", "video"].map((kind) => <optgroup label={kind === "image" ? "Фото" : "Видео"} key={kind}>{models.filter((model) => model.media_type === kind).map((model) => <option value={model.id} key={model.id}>{model.title || model.id}</option>)}</optgroup>)}</select></label> : <div />}
+          {draft.mode === "legacy" ? <label><span>Модель</span><select aria-label="Модель" value={draft.modelId} onChange={(event) => chooseModel(event.target.value)} disabled={uploading} required><option value="">Выберите модель</option>{["image", "video"].map((kind) => <optgroup label={kind === "image" ? "Фото" : "Видео"} key={kind}>{models.filter((model) => model.media_type === kind).map((model) => <option value={model.id} key={model.id}>{model.title || model.id}</option>)}</optgroup>)}</select></label> : <div />}
           <label><span>Приоритет</span><input type="number" min={-100000} max={100000} value={draft.sortOrder} onChange={(event) => setDraft((current) => ({ ...current, sortOrder: Number(event.target.value || 0) }))} /></label>
         </div>
 
@@ -1298,7 +1322,7 @@ export function InlineTrendAdmin() {
           <details className="inline-trend-advanced"><summary>Дополнительные параметры модели</summary><label><span>JSON параметров</span><textarea rows={7} spellCheck={false} value={draft.parameters} disabled={uploading} onChange={(event) => setDraft((current) => ({ ...current, parameters: event.target.value }))} /></label></details>
         </>}
 
-        <label><span>Теги</span><input value={draft.tags} onChange={(event) => setDraft((current) => ({ ...current, tags: event.target.value }))} placeholder="trend, portrait" /><small>Через запятую, максимум 20. Хэштег активной категории автоматически распределяет тренд, если категория не задана вручную.</small></label>
+        <label><span>Теги</span><input aria-label="Теги" value={draft.tags} onChange={(event) => setDraft((current) => ({ ...current, tags: event.target.value }))} placeholder="trend, portrait" /><small>Через запятую, максимум 20. Хэштег активной категории автоматически распределяет тренд, если категория не задана вручную.</small></label>
 
         {editingId ? <label className="inline-trend-checkbox"><input type="checkbox" checked={draft.isActive} onChange={(event) => setDraft((current) => ({ ...current, isActive: event.target.checked }))} /><span>Показывать пользователям</span></label> : null}
 
@@ -1308,8 +1332,9 @@ export function InlineTrendAdmin() {
 
     <style jsx global>{`
       [data-inline-trend-admin-host] { display:flex; align-items:center; margin-left:auto; }
-      .inline-trend-add-button { border:1px solid rgba(198,120,255,.42); background:rgba(155,74,255,.16); color:#d99aff; border-radius:999px; padding:9px 13px; font:700 13px/1 inherit; box-shadow:0 0 24px rgba(173,83,255,.16); }
-      .inline-trend-add-button span { font-size:17px; line-height:0; margin-right:3px; }
+      .inline-trend-add-button,.inline-trend-quick-add-button { border:1px solid rgba(198,120,255,.42); background:rgba(155,74,255,.16); color:#d99aff; border-radius:999px; padding:9px 13px; font:700 13px/1 inherit; box-shadow:0 0 24px rgba(173,83,255,.16); }
+      .inline-trend-add-button span,.inline-trend-quick-add-button span { font-size:17px; line-height:0; margin-right:3px; }
+      .inline-trend-quick-add-button { display:block; width:100%; min-height:44px; margin:0; text-align:center; }
       .inline-trend-admin-overlay,.inline-trend-form-overlay { position:fixed; inset:0; z-index:140; background:rgba(2,1,5,.78); backdrop-filter:blur(12px); display:flex; justify-content:center; align-items:flex-end; }
       .inline-trend-form-overlay { z-index:150; }
       .inline-trend-admin-panel,.inline-trend-form { width:min(100%,720px); max-height:94dvh; overflow:auto; background:#0b0910; border:1px solid rgba(255,255,255,.1); border-radius:24px 24px 0 0; padding:18px 16px calc(24px + env(safe-area-inset-bottom)); box-shadow:0 -20px 80px rgba(0,0,0,.5); }

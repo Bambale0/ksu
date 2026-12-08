@@ -350,7 +350,7 @@ export function TrendCollectionAdmin({ onChanged }: Props) {
     watchTrendEditorLifecycle();
     setOpen(false);
     window.setTimeout(() => {
-      const button = document.querySelector<HTMLButtonElement>(".inline-trend-add-button");
+      const button = document.querySelector<HTMLButtonElement>('[data-inline-trend-admin-host] button[aria-label="Управлять трендами"]');
       if (button) button.click();
       else clearTrendCollectionTarget();
     }, 80);

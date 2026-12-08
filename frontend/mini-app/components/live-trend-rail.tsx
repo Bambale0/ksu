@@ -218,6 +218,7 @@ export function LiveTrendRail({
           </article>
         ))}
       </TrendCarousel> : <div className="live-trend-empty">Новые сценарии скоро появятся здесь.</div>}
+      {isAdmin ? <div data-inline-trend-quick-host="" /> : null}
     </section>
   );
 
