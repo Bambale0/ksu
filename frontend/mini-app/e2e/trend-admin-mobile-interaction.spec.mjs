@@ -360,6 +360,17 @@ test('far-offscreen trend photos receive no source until near viewport and retai
   await expect.poll(() => last.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
   await expect(first).toHaveAttribute('src', photoUrl(0));
   await expect.poll(async () => Math.abs((await cards.first().evaluate(node => node.getBoundingClientRect().height)) - height)).toBeLessThan(1);
+  // Refresh from the top after a previously loaded card changes its URL.
+  await manager.locator('.inline-trend-admin-panel').evaluate(node => { node.scrollTop = 0; });
+  state.items = state.items.map((item, index) => index === 99 ? { ...item, payload: { ...item.payload, preview_url: photoUrl(100) } } : item);
+  await manager.getByRole('button', { name: 'Обновить', exact: true }).tap();
+  await expect.poll(() => state.listRequests).toBe(2);
+  await expect(last).not.toHaveAttribute('src', /.+/);
+  expect(state.imageRequests.has(100)).toBe(false);
+  await cards.last().getByRole('button', { name: 'Редактировать', exact: true }).scrollIntoViewIfNeeded();
+  await expect(last).toHaveAttribute('src', photoUrl(100));
+  await expect.poll(() => state.imageRequests.has(100)).toBe(true);
+  await expect.poll(() => last.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
   expectClean(state);
 });
 
