@@ -206,23 +206,25 @@ function v2Payload(videoModelId = videoModel.id) {
   };
 }
 
-async function setup(page, { items = [], models = [photoModel, videoModel], touch = false, waitAfterWriteList } = {}) {
+async function setup(page, { items = [], models = [photoModel, videoModel], touch = false, waitAfterWriteList, admin = true, openManager = true, swipeVersion, routeName = 'home' } = {}) {
   const state = { items, models, writes: [], errors: [], unexpectedWrites: [], refreshAfterWrite: 0 };
   page.on('pageerror', (error) => state.errors.push(error.message));
-  await page.addInitScript(() => {
+  await page.addInitScript(({ swipeVersion }) => {
+    window.__roxyTestSwipeCalls = 0;
     window.Telegram = { WebApp: {
+      ...(swipeVersion ? { isVersionAtLeast: (version) => version === '7.7' && swipeVersion === '7.7', disableVerticalSwipes() { window.__roxyTestSwipeCalls++; } } : {}),
       initData: 'query_id=admin-v2&hash=test',
       initDataUnsafe: { user: { id: 777, first_name: 'Admin' } },
       ready() {}, expand() {}, close() {}, onEvent() {}, offEvent() {},
       BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
       HapticFeedback: { impactOccurred() {}, notificationOccurred() {}, selectionChanged() {} },
     } };
-  });
+  }, { swipeVersion });
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-    if (path === '/api/v1/me') return json({ id: 'admin', telegram_id: 777, first_name: 'Admin', is_admin: true, balance_rox: '1000' });
+    if (path === '/api/v1/me') return json({ id: 'admin', telegram_id: 777, first_name: 'Admin', is_admin: admin, balance_rox: '1000' });
     if (path === '/api/v1/onboarding') return json({ enabled: false, completed: true });
     if (path === '/api/v1/trends/manage' && request.method() === 'GET') {
       if (waitAfterWriteList && state.writes.length) {
@@ -250,7 +252,8 @@ async function setup(page, { items = [], models = [photoModel, videoModel], touc
     if (request.method() !== 'GET') state.unexpectedWrites.push(request.method() + ' ' + path);
     return json({ items: [] });
   });
-  await page.goto('/mini-app/?route=home');
+  await page.goto(`/mini-app/?route=${routeName}`);
+  if (!openManager) return state;
   const manageButton = page.getByRole('button', { name: 'Управлять трендами' });
   if (touch) await manageButton.tap();
   else await manageButton.click();
@@ -804,4 +807,47 @@ test('admin searches active and hidden trends by title and edits the matching wo
   expect(state.writes[0].payload.steps.map(step => step.prompt)).toEqual(['Новый портрет @Image1','Новое движение @Image1']);
   expect(state.writes[0].is_active).toBe(false);
   expect(state.writes[0].payload.steps[1].bindings).toEqual(second.payload.steps[1].bindings);
+});
+
+
+for (const routeName of ['home', 'catalog']) {
+  test(`admin creates a trend in one click below live trends on ${routeName}`, async ({ page }) => {
+    const state = await setup(page, { openManager: false, routeName, swipeVersion: '7.7' });
+    const rail = page.locator(routeName === 'home' ? '#roxy-home-live-trends' : '#roxy-live-trends');
+    const quick = rail.getByRole('button', { name: 'Добавить тренд', exact: true });
+    await expect(quick).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__roxyTestSwipeCalls)).toBeGreaterThan(0);
+    // Previous folder actions must not override hashtag-based global creation.
+    await page.evaluate(() => document.documentElement.setAttribute('data-roxy-trend-collection-target', 'old-folder'));
+    await quick.click();
+    const form = page.getByRole('dialog', { name: 'Добавить тренд', exact: true });
+    await expect(form).toBeVisible();
+    await expect(form.getByLabel('Модель', { exact: true }).locator('option[value="' + photoModel.id + '"]')).toHaveCount(1);
+    await form.getByLabel('Модель', { exact: true }).selectOption(photoModel.id);
+    await form.getByLabel('Название', { exact: true }).fill('Новогодний портрет');
+    await form.getByLabel('URL превью', { exact: true }).fill('https://cdn.example.invalid/quick.jpg');
+    await form.getByLabel('Скрытый промпт', { exact: true }).fill('Зимний портрет');
+    await form.getByLabel('Теги', { exact: true }).fill('НГ');
+    await form.getByRole('button', { name: 'Опубликовать тренд', exact: true }).click();
+    await expect.poll(() => state.writes.length).toBe(1);
+    expect(state.writes[0].payload.tags).toContain('НГ');
+    expect(state.unexpectedWrites).toEqual([]);
+    expect(state.errors).toEqual([]);
+  });
+}
+
+test('ordinary user has no quick trend creation and older Telegram keeps working', async ({ page }) => {
+  const state = await setup(page, { openManager: false, admin: false, swipeVersion: '7.6' });
+  await expect(page.locator('#roxy-home-live-trends .live-trend-section')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Добавить тренд', exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__roxyTestSwipeCalls)).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('missing vertical swipe API does not break Mini App startup', async ({ page }) => {
+  const state = await setup(page, { openManager: false });
+  await expect(page.locator('.home-screen')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Добавить тренд', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.__roxyTestSwipeCalls)).toBe(0);
+  expect(state.errors).toEqual([]);
 });
