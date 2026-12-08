@@ -72,7 +72,7 @@ async function setup(page, browserName, { count = 3, listMode = 'success' } = {}
   const state = {
     items: videoTrends(count, previewUrl), previewUrl, listMode, listRequests: 0, pendingLists: [],
     catalogMode: 'success',
-    mediaRequests: new Set(), uploads: 0, uploadStatus: 201,
+    mediaRequests: new Set(), imageRequests: new Set(), uploads: 0, uploadStatus: 201,
     unexpectedWrites: [], errors: [],
   };
   page.on('pageerror', (error) => state.errors.push(error.message));
@@ -99,6 +99,8 @@ async function setup(page, browserName, { count = 3, listMode = 'success' } = {}
       return route.fulfill({ contentType: 'application/javascript', body: '' });
     }
     if (url.origin === mediaOrigin) {
+      const photo = /^\/lazy-photo-(\d+)\.png$/.exec(path);
+      if (photo) state.imageRequests.add(Number(photo[1]));
       const video = /^\/admin-preview-(\d+)\.(mp4|webm)$/.exec(path);
       if (video) {
         state.mediaRequests.add(Number(video[1]));
@@ -332,6 +334,32 @@ test('a large video list stays usable by touch without activating far-offscreen 
   await lastCard.getByRole('button', { name: 'Редактировать', exact: true }).tap();
   await expect(page.getByRole('dialog', { name: 'Редактировать тренд', exact: true })
     .getByLabel('Название', { exact: true })).toHaveValue('Мобильный тренд 300');
+  expectClean(state);
+});
+
+
+test('far-offscreen trend photos receive no source until near viewport and retain loaded preview', async ({ page, browserName }) => {
+  const state = await setup(page, browserName, { count: 100 });
+  const photoUrl = index => `${mediaOrigin}/lazy-photo-${index}.png`;
+  state.items = state.items.map((item, index) => ({
+    ...item, payload: { ...item.payload, media_type: 'image', preview_url: photoUrl(index), description: '' },
+  }));
+  const manager = await openManager(page);
+  const cards = manager.locator('.inline-trend-admin-card');
+  await expect(cards).toHaveCount(100);
+  const first = cards.first().locator('.inline-trend-admin-preview img');
+  const last = cards.last().locator('.inline-trend-admin-preview img');
+  await expect(first).toHaveAttribute('src', photoUrl(0));
+  await expect.poll(() => first.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+  await expect(last).not.toHaveAttribute('src', /.+/);
+  expect([...state.imageRequests].filter(index => index >= 90)).toEqual([]);
+  const height = await cards.first().evaluate(node => node.getBoundingClientRect().height);
+  await cards.last().getByRole('button', { name: 'Редактировать', exact: true }).scrollIntoViewIfNeeded();
+  await expect(last).toHaveAttribute('src', photoUrl(99));
+  await expect.poll(() => state.imageRequests.has(99)).toBe(true);
+  await expect.poll(() => last.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+  await expect(first).toHaveAttribute('src', photoUrl(0));
+  await expect.poll(async () => Math.abs((await cards.first().evaluate(node => node.getBoundingClientRect().height)) - height)).toBeLessThan(1);
   expectClean(state);
 });
 
