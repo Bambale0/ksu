@@ -811,14 +811,20 @@ test('admin searches active and hidden trends by title and edits the matching wo
 
 
 for (const routeName of ['home', 'catalog']) {
-  test(`admin creates a trend in one click below live trends on ${routeName}`, async ({ page }) => {
+  test(`admin creates a trend in one click below live trends from ${routeName} entry`, async ({ page }) => {
     const state = await setup(page, { openManager: false, routeName, swipeVersion: '7.7' });
-    const rail = page.locator(routeName === 'home' ? '#roxy-home-live-trends' : '#roxy-live-trends');
+    // Legacy catalog entry is intentionally canonicalized to Home by the app.
+    await expect(page).toHaveURL(/[?&]route=home(?:&|$)/);
+    const rail = page.locator('#roxy-home-live-trends');
     const quick = rail.getByRole('button', { name: 'Добавить тренд', exact: true });
     await expect(quick).toBeVisible();
-    const folders = page.locator(routeName === 'home' ? '#roxy-home-trend-folders' : '#roxy-catalog-trend-folders');
+    const folders = page.locator('#roxy-home-trend-folders');
+    // Folder creation's legacy programmatic selector must never resolve to quick-add.
+    await expect(page.locator('.inline-trend-add-button')).toHaveCount(1);
+    await expect(page.locator('.inline-trend-add-button')).toHaveAttribute('aria-label', 'Управлять трендами');
+    await expect(quick).not.toHaveClass(/(?:^|\s)inline-trend-add-button(?:\s|$)/);
     await expect(folders).toBeAttached();
-    expect(await rail.evaluate((el, folderId) => Boolean(el.compareDocumentPosition(document.getElementById(folderId)) & Node.DOCUMENT_POSITION_FOLLOWING), routeName === 'home' ? 'roxy-home-trend-folders' : 'roxy-catalog-trend-folders')).toBe(true);
+    expect(await rail.evaluate((el, folderId) => Boolean(el.compareDocumentPosition(document.getElementById(folderId)) & Node.DOCUMENT_POSITION_FOLLOWING), 'roxy-home-trend-folders')).toBe(true);
     await expect.poll(() => page.evaluate(() => window.__roxyTestSwipeCalls)).toBeGreaterThan(0);
     // Previous folder actions must not override hashtag-based global creation.
     await page.evaluate(() => document.documentElement.setAttribute('data-roxy-trend-collection-target', 'old-folder'));
