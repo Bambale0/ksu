@@ -816,6 +816,9 @@ for (const routeName of ['home', 'catalog']) {
     const rail = page.locator(routeName === 'home' ? '#roxy-home-live-trends' : '#roxy-live-trends');
     const quick = rail.getByRole('button', { name: 'Добавить тренд', exact: true });
     await expect(quick).toBeVisible();
+    const folders = page.locator(routeName === 'home' ? '#roxy-home-trend-folders' : '#roxy-catalog-trend-folders');
+    await expect(folders).toBeAttached();
+    expect(await rail.evaluate((el, folderId) => Boolean(el.compareDocumentPosition(document.getElementById(folderId)) & Node.DOCUMENT_POSITION_FOLLOWING), routeName === 'home' ? 'roxy-home-trend-folders' : 'roxy-catalog-trend-folders')).toBe(true);
     await expect.poll(() => page.evaluate(() => window.__roxyTestSwipeCalls)).toBeGreaterThan(0);
     // Previous folder actions must not override hashtag-based global creation.
     await page.evaluate(() => document.documentElement.setAttribute('data-roxy-trend-collection-target', 'old-folder'));
@@ -827,7 +830,7 @@ for (const routeName of ['home', 'catalog']) {
     await form.getByLabel('Название', { exact: true }).fill('Новогодний портрет');
     await form.getByLabel('URL превью', { exact: true }).fill('https://cdn.example.invalid/quick.jpg');
     await form.getByLabel('Скрытый промпт', { exact: true }).fill('Зимний портрет');
-    await form.getByLabel('Теги', { exact: true }).fill('НГ');
+    await form.getByLabel('Теги', { exact: true }).fill('#НГ');
     await form.getByRole('button', { name: 'Опубликовать тренд', exact: true }).click();
     await expect.poll(() => state.writes.length).toBe(1);
     expect(state.writes[0].payload.tags).toContain('нг');
