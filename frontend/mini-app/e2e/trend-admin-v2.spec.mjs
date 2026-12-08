@@ -830,7 +830,7 @@ for (const routeName of ['home', 'catalog']) {
     await form.getByLabel('Теги', { exact: true }).fill('НГ');
     await form.getByRole('button', { name: 'Опубликовать тренд', exact: true }).click();
     await expect.poll(() => state.writes.length).toBe(1);
-    expect(state.writes[0].payload.tags).toContain('НГ');
+    expect(state.writes[0].payload.tags).toContain('нг');
     expect(state.unexpectedWrites).toEqual([]);
     expect(state.errors).toEqual([]);
   });
