@@ -17,6 +17,7 @@ from app.providers.neironych_errors import (
 )
 
 from app.providers.neironych_submission import encode_body
+from app.services.happywan_contract import HAPPYWAN_MODEL
 from app.services.neironych_video_contracts import (
     NeironychVideoContractError,
     normalize_neironych_video_input,
@@ -41,7 +42,7 @@ _SUPPORTED_PROVIDER_MODELS = frozenset(
     alias
     for aliases in _SEEDANCE_MODEL_ALIASES.values()
     for alias in aliases
-) | {"grok-imagine-video-1.5", "kling-4.0"}
+) | {"grok-imagine-video-1.5", "kling-4.0", HAPPYWAN_MODEL}
 _TERMINAL_SUCCESS = frozenset({"completed", "succeeded", "success", "done", "ready"})
 _TERMINAL_FAILURE = frozenset({"failed", "expired", "error", "cancelled", "canceled"})
 _DOWNLOAD_RANGE_CHUNK_BYTES = 256 * 1024
