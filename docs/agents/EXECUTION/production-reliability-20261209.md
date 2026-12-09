@@ -1,6 +1,6 @@
 # Production reliability remediation — KSU / ROXY
 
-Дата: 2026-12-09. Статус: **план, реализация не начата**.
+Дата: 2026-12-09. Статус: **план; один ограниченный P1-срез в production**, остальные пункты открыты.
 Baseline main на момент подготовки: `fea3003305823c8c94b8ecb15985f791623c8edd`. Перед реализацией повторно проверить актуальный main, production revision, открытые PR и CI.
 
 ## 1. Цель и границы
@@ -18,6 +18,11 @@ Baseline main на момент подготовки: `fea3003305823c8c94b8ecb15
 - Дисковое пространство требует аудита. Причина роста и состав удаляемых данных не подтверждены.
 - Контейнеры обновлялись внутри окна наблюдения; отсутствие ошибок в stdout новой версии не доказывает отсутствие ошибок в старой. Повторно собрать сопоставимые метрики до/после.
 - Открытые PR на момент проверки: #705 (HappyWan transport), #700 (winter assets). Не найдено отдельного открытого плана, покрывающего эти шесть задач; повторить поиск перед изменениями, координировать затрагиваемые компоненты.
+
+## Progress — 2026-12-09
+
+- [#710](https://github.com/Bambale0/ksu/pull/710) delivered the bounded automatic reconciliation slice for accepted Neironych jobs; protected [production deployment](https://github.com/Bambale0/ksu/actions/runs/48329960755) and public release marker matched `fd572f3be3358f68f6c996532c1f60121018578d`. The current legacy candidate moved to durable manual review without new submissions or a ledger mutation. Provider status was checked with an existing-task GET; no terminal outcome was proven. P1-B is therefore partial (scope is Neironych, not all retry paths), while P1-A financial resolution remains open.
+- Disk pressure was measured read-only; safe cache cleanup has not been authorized or performed. HTML no-store and bounded client chunk recovery already exist; retaining old hashed chunks across a deployment and other P2 repairs are not part of #710.
 
 ## 2. Очерёдность и execution ledger
 
