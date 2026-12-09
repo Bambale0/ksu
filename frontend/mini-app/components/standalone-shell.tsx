@@ -167,7 +167,7 @@ export function StandaloneShell({
           type="button"
           onClick={openPayments}
         >
-          <span>Баланс</span><strong>{balance == null ? "—" : `${compact(balance)} ROX`}</strong>
+          <span>Пополнить</span><strong>{balance == null ? "—" : `${compact(balance)} ROX`}</strong>
         </button>
       </header>
 
