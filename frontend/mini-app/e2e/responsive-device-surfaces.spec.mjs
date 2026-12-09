@@ -199,6 +199,22 @@ for (const device of devices) {
       expect(topbarBox).not.toBeNull();
       expect(topbarBox.x).toBeGreaterThanOrEqual(0);
       expect(topbarBox.x + topbarBox.width).toBeLessThanOrEqual(device.viewport.width + 1);
+
+      if (route === 'home' && [320, 390].includes(device.viewport.width)) {
+        const topUpLabel = topbar.locator('.balance-button > span');
+        await expect(topUpLabel).toHaveText('Пополнить баланс');
+        await expect(topUpLabel).toBeVisible();
+        const textFits = await topUpLabel.evaluate((label) => {
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const text = range.getBoundingClientRect();
+          const button = label.parentElement.getBoundingClientRect();
+          return text.left >= button.left && text.right <= button.right
+            && text.top >= button.top && text.bottom <= button.bottom
+            && range.getClientRects().length === 1;
+        });
+        expect(textFits).toBe(true);
+      }
     });
   }
 }
@@ -246,7 +262,7 @@ test('tablet balance button hands off to browser and payments page fits viewport
   await page.goto('/mini-app/?route=home');
   await expectApplicationSurfaceReady(page, fixture);
   const home = page.url();
-  await expect(page.locator('.balance-button > span')).toHaveText('Пополнить');
+  await expect(page.locator('.balance-button > span')).toHaveText('Пополнить баланс');
   await page.locator('.balance-button').click();
   await expect.poll(() => page.evaluate(() => window.__qaExternalLinks || [])).toEqual([
     new URL('/login?section=payments', home).href,
