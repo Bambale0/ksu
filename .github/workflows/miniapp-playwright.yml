@@ -53,6 +53,10 @@ jobs:
       - name: Verify carousel boundaries in Chromium and iPhone WebKit
         working-directory: frontend/mini-app
         run: npx playwright test e2e/home-trend-order.spec.mjs --project=chromium --grep 'trend carousels hide browser scrollbars'
+      - name: Verify bounded chunk recovery logic
+        working-directory: frontend/mini-app
+        run: node --experimental-strip-types --test e2e/chunk-recovery.unit.mjs
+
       - name: Run comprehensive Mini App audit
         working-directory: frontend/mini-app
         run: npx playwright test --project=chromium
@@ -109,6 +113,7 @@ jobs:
           e2e/audit-recovery.spec.mjs
           e2e/audit-design.spec.mjs
           e2e/client-error-reporting.spec.mjs
+          e2e/chunk-bootstrap-recovery.spec.mjs
           e2e/aspect-ratio-contract.spec.cts
           e2e/generation-actions.spec.mjs
           e2e/kling4.spec.mjs
