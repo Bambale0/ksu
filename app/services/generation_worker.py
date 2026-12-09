@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.db.models import Generation
+from app.db.reliability_models import GenerationOutbox
 from app.db.session import SessionFactory
 from app.providers.neironych_submission import SNAPSHOT_KEY
 from app.services.abuse_protection import (
@@ -18,7 +19,12 @@ from app.services.abuse_protection import (
 )
 from app.services.generation_provider import GenerationProviderService
 from app.services.generation_provider_routing import switch_to_fallback
-from app.services.generation_reliability import GenerationOutboxService, utcnow
+from app.services.generation_reliability import (
+    MANUAL_REVIEW_STATUS,
+    NEIRONYCH_MANUAL_REVIEW_KEY,
+    GenerationOutboxService,
+    utcnow,
+)
 from app.services.nexus_generation_provider import NexusGenerationProviderService
 from app.services.neironych_generation_provider import NeironychGenerationProviderService
 from app.services.pinterest_quality_gate import PinterestRepeatQualityGate
@@ -458,6 +464,7 @@ class GenerationWorkerService:
 
         await cls._expire_unknown_submissions()
         await cls._expire_stuck_generations()
+        await cls._park_expired_neironych_reconciliation()
         await cls._reconcile_stale_generating()
 
     @classmethod
@@ -581,6 +588,57 @@ class GenerationWorkerService:
                 )
 
     @classmethod
+    async def _park_expired_neironych_reconciliation(cls) -> None:
+        now = utcnow()
+        cutoff = now - timedelta(seconds=settings.neironych_generation_reconcile_max_age_seconds)
+        async with SessionFactory() as session:
+            # hard_timeout writes this timestamp as normalized UTC ISO 8601.
+            rows = (
+                await session.scalars(
+                    select(Generation)
+                    .where(
+                        Generation.provider == "neironych",
+                        Generation.status == "generating",
+                        Generation.external_id.is_not(None),
+                        Generation.parameters["_reconciliation_reason"].as_string() == "hard_timeout",
+                        Generation.parameters["_reconciliation_required"].as_boolean().is_(True),
+                        Generation.parameters[NEIRONYCH_MANUAL_REVIEW_KEY].as_boolean().is_not(True),
+                        Generation.parameters["_reconciliation_started_at"].as_string() <= cutoff.isoformat(),
+                    )
+                    .order_by(Generation.parameters["_reconciliation_started_at"].as_string(), Generation.id)
+                    .limit(settings.generation_recovery_batch_size)
+                    .with_for_update(skip_locked=True)
+                )
+            ).all()
+
+            parked_ids = []
+            for generation in rows:
+                # Match provider finalization's lock order (generation, then outbox).
+                outbox = await session.scalar(
+                    select(GenerationOutbox)
+                    .where(GenerationOutbox.generation_id == generation.id)
+                    .with_for_update()
+                )
+                generation.parameters = {
+                    **(generation.parameters or {}),
+                    NEIRONYCH_MANUAL_REVIEW_KEY: True,
+                    "_neironych_manual_review_at": now.isoformat(),
+                }
+                generation.error = "Provider outcome needs manual reconciliation; no generation was resubmitted."
+                if outbox is not None and outbox.status in {"pending", "processing"}:
+                    outbox.status = MANUAL_REVIEW_STATUS
+                    outbox.lease_until = None
+                    outbox.last_error = "Provider outcome requires manual reconciliation"
+                parked_ids.append(generation.id)
+
+            await session.commit()
+        for generation_id in parked_ids:
+            logger.warning(
+                "generation_reconciliation_parked generation=%s provider=neironych reason=age_budget",
+                generation_id,
+            )
+
+    @classmethod
     async def _reconcile_stale_generating(cls) -> None:
         cutoff = utcnow() - timedelta(seconds=settings.generation_reconcile_stale_seconds)
         async with SessionFactory() as session:
@@ -593,6 +651,7 @@ class GenerationWorkerService:
                             Generation.status == "generating",
                             Generation.external_id.is_not(None),
                             Generation.updated_at < cutoff,
+                            Generation.parameters[NEIRONYCH_MANUAL_REVIEW_KEY].as_boolean().is_not(True),
                         )
                         .order_by(Generation.updated_at.asc())
                         .limit(settings.generation_recovery_batch_size)
