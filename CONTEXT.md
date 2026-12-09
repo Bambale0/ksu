@@ -1,3 +1,9 @@
+## Active Fix — bounded Neironych reconciliation (#709, 2026-12-09)
+
+- Baseline main and live `fea3003305823c8c94b8ecb15985f791623c8edd`. The generation worker marks accepted hard timeouts for reconciliation but its outbox and stale-row recovery continue indefinitely. Existing provider row locks/cadence and terminal finalizers are reusable. Production audit observed an old unresolved Grok job; this change does not assert external status.
+- First independent P1 slice: use the existing hard-timeout start marker plus configured reconciliation duration to park only Neironych jobs with a saved external ID. Durable existing JSON and outbox string state; no schema migration, account writes, refund, retry submission or provider switch at quarantine. Keep existing status for clients and preserve accepted late results through the normal finalizer; log a sanitized operator marker. SQL filters, row lock recheck and an outbox release guard prevent automatic reopening; ordinary active polling and other providers unchanged.
+- Verify old/fresh jobs, late success, in-flight error/release and unchanged ledger with synthetic upstream fixtures; ship guarded exact-main CI then verify live SHA and read-only state. Revert halts new parking; previously parked cases require explicit reviewed reconciliation rather than silently requeueing. P2/P3 remain outside this slice. Repo AGENTS and current code reviewed; .agents indexes absent; existing KSU QA and release workflow guidance remains applicable.
+
 ## Active Fix — explicit Mini App top-up label (2026-12-09)
 
 - Baseline main and verified production `ab596d84a7cab051367ef07c936ab93d22fe9e08` (#706). The three header variants already call the existing payments handoff and display ROX; the shortened «Пополнить» label is the only requested behavior gap. Reuse shared button styling and existing Playwright fixtures; no prefactor, new configuration, or data/security/integration change.

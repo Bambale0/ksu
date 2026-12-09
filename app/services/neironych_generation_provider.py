@@ -32,7 +32,7 @@ from app.providers.neironych_video import (
 from app.services.feed_static import FeedStaticStorage
 from app.services.generation_provider import GenerationProviderService
 from app.services.generation_provider_routing import idempotency_key, switch_to_fallback
-from app.services.generation_reliability import GenerationOutboxService
+from app.services.generation_reliability import NEIRONYCH_MANUAL_REVIEW_KEY, GenerationOutboxService
 from app.services.media_assets import MediaAssetService
 from app.services.neironych_video_contracts import (
     NeironychVideoContractError,
@@ -564,6 +564,7 @@ class NeironychGenerationProviderService:
         *,
         request_id: str,
         generation_id: uuid.UUID,
+        allow_manual_review: bool = False,
     ) -> Generation | None:
         generation = await session.scalar(
             select(Generation).where(Generation.id == generation_id).with_for_update()
@@ -578,6 +579,8 @@ class NeironychGenerationProviderService:
         # Atomically reserve its next GET so both honor provider poll cadence.
         now = datetime.now(timezone.utc)
         params = dict(generation.parameters or {})
+        if params.get(NEIRONYCH_MANUAL_REVIEW_KEY) and not allow_manual_review:
+            return generation
         next_poll = params.get("_neironych_next_poll_at")
         if next_poll:
             try:
@@ -595,7 +598,8 @@ class NeironychGenerationProviderService:
                 status, provider_error, _ = await client.get_video(request_id)
             except NeironychProviderError as exc:
                 generation = await cls._record_response(session, generation, error=exc)
-                if generation.provider == "neironych" and generation.status not in {"succeeded", "failed"}:
+                if (generation.provider == "neironych" and generation.status not in {"succeeded", "failed"}
+                        and not (generation.parameters or {}).get(NEIRONYCH_MANUAL_REVIEW_KEY)):
                     delay = max(settings.neironych_poll_seconds, exc.retry_after or 0)
                     generation.parameters = {**(generation.parameters or {}),
                         "_neironych_next_poll_at": (datetime.now(timezone.utc) + timedelta(seconds=delay)).isoformat()}
@@ -633,6 +637,9 @@ class NeironychGenerationProviderService:
                     return generation
                 if generation.provider != "neironych" or generation.external_id != request_id:
                     return generation
+                if (generation.parameters or {}).get(NEIRONYCH_MANUAL_REVIEW_KEY):
+                    # Even a late technical failure cannot initiate a new paid request or refund.
+                    return generation
                 reason = provider_error or f"Neironych generation failed ({status})"
                 technical = status == "expired" or any(
                     marker in reason.lower()
@@ -647,10 +654,13 @@ class NeironychGenerationProviderService:
 
             locked = await session.scalar(
                 select(Generation).where(Generation.id == generation_id).with_for_update()
+                .execution_options(populate_existing=True)
             )
             if locked is None or locked.status in {"succeeded", "failed"}:
                 return locked
             if locked.provider != "neironych" or locked.external_id != request_id:
+                return locked
+            if (locked.parameters or {}).get(NEIRONYCH_MANUAL_REVIEW_KEY):
                 return locked
             locked.status = "generating"
             locked.error = None

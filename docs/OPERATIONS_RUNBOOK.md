@@ -211,6 +211,7 @@ GENERATION_OUTBOX_LEASE_SECONDS=90
 GENERATION_SUBMISSION_MAX_ATTEMPTS=5
 GENERATION_SUBMISSION_UNKNOWN_TIMEOUT_SECONDS=900
 GENERATION_HARD_TIMEOUT_SECONDS=7200
+NEIRONYCH_GENERATION_RECONCILE_MAX_AGE_SECONDS=86400
 GENERATION_RECONCILE_INTERVAL_SECONDS=60
 GENERATION_RECONCILE_STALE_SECONDS=60
 GENERATION_RECOVERY_BATCH_SIZE=50
@@ -227,7 +228,10 @@ Recovery contract:
 - uncertain submission remains `submitting` and is not blindly resubmitted;
 - callback/reconciliation may bind the provider task later;
 - unresolved uncertain submission fails/refunds once after the unknown-submission timeout;
-- active provider work exceeding `GENERATION_HARD_TIMEOUT_SECONDS` fails/refunds once;
+- accepted provider work beyond `GENERATION_HARD_TIMEOUT_SECONDS` remains in reconciliation, without assuming failure;
+- an accepted Neironych job still unresolved for the configured budget (default 24 hours) after its hard-timeout reconciliation starts is parked durably: `generations.parameters._neironych_manual_review_required=true` and an active `generation_outbox` row moves to `manual_review`. Its generation, debit and external task binding are retained. The next recovery scan also applies this budget to previously marked jobs;
+- adjust the 1–168 hour budget through the authenticated admin runtime setting `neironych_generation_reconciliation`: read the current revision through the runtime settings endpoint, submit `max_age_seconds` and `revision` to `POST /runtime/neironych-generation-reconciliation` with confirmation, fresh MFA and the standard idempotency header. An absent DB override uses the environment bootstrap; unavailable or invalid policy defers parking for that scan. Changing the budget does not reopen already-parked jobs;
+- no automatic request, fallback or refund is triggered by parking. Review the existing external status with the saved task ID (GET only). Internal `sync_video(..., allow_manual_review=True)` can finalize verified success using the current asset/terminal paths; unknown or unsuccessful outcomes stay in review for a separately authorized decision. Do not clear the markers or requeue solely because the budget expired;
 - provider success without usable result media is not finalized as a charged empty success.
 
 Do not manually call provider `createTask` for an uncertain generation.

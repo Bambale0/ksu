@@ -14,6 +14,8 @@ from app.db.models import Generation
 from app.db.reliability_models import GenerationOutbox
 
 logger = logging.getLogger(__name__)
+MANUAL_REVIEW_STATUS = "manual_review"
+NEIRONYCH_MANUAL_REVIEW_KEY = "_neironych_manual_review_required"
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,7 +201,7 @@ class GenerationOutboxService:
             .where(GenerationOutbox.id == outbox_id)
             .with_for_update()
         )
-        if row is None:
+        if row is None or row.status in {MANUAL_REVIEW_STATUS, "completed", "failed"}:
             return
         delay = retry_delay_seconds(row.attempts) if delay_seconds is None else max(delay_seconds, 1)
         row.status = "pending"
