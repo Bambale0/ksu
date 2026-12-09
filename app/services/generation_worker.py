@@ -4,8 +4,10 @@ import logging
 import math
 from datetime import datetime, timedelta, timezone
 
+from pydantic import ValidationError
 from redis.asyncio import Redis
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.db.models import Generation
@@ -27,6 +29,7 @@ from app.services.generation_reliability import (
 )
 from app.services.nexus_generation_provider import NexusGenerationProviderService
 from app.services.neironych_generation_provider import NeironychGenerationProviderService
+from app.services.neironych_reconciliation_policy import configured_neironych_reconciliation
 from app.services.pinterest_quality_gate import PinterestRepeatQualityGate
 
 logger = logging.getLogger(__name__)
@@ -590,8 +593,15 @@ class GenerationWorkerService:
     @classmethod
     async def _park_expired_neironych_reconciliation(cls) -> None:
         now = utcnow()
-        cutoff = now - timedelta(seconds=settings.neironych_generation_reconcile_max_age_seconds)
         async with SessionFactory() as session:
+            try:
+                policy = await configured_neironych_reconciliation(session)
+            except (SQLAlchemyError, ValidationError):
+                # If an override cannot be read, defer parking rather than silently
+                # using a potentially shorter bootstrap budget for existing work.
+                logger.warning("generation_reconciliation_policy_unavailable provider=neironych")
+                return
+            cutoff = now - timedelta(seconds=policy.max_age_seconds)
             # hard_timeout writes this timestamp as normalized UTC ISO 8601.
             rows = (
                 await session.scalars(

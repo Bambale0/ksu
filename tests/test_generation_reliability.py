@@ -509,6 +509,53 @@ async def test_generation_hard_timeout_reconciles_accepted_task_without_refund(
 
 
 
+
+@pytest.mark.asyncio
+async def test_neironych_reconciliation_policy_is_validated_and_audited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pydantic import ValidationError
+
+    from app.services.admin_policy import AdminPolicyError
+    from app.services.admin_runtime import AdminRuntimeService
+    from app.services.neironych_reconciliation_policy import (
+        NeironychReconciliationPolicy,
+        configured_neironych_reconciliation,
+    )
+
+    monkeypatch.setattr(settings, "neironych_generation_reconcile_max_age_seconds", 86400)
+    for invalid in (3599, 604801, "86400"):
+        with pytest.raises(ValidationError):
+            NeironychReconciliationPolicy.model_validate({"max_age_seconds": invalid})
+
+    user, _ = await _create_user_with_wallet("Reconciliation policy administrator")
+    async with SessionFactory() as session:
+        admin = AdminAccount(user_id=user.id, role="owner", is_active=True)
+        session.add(admin)
+        await session.flush()
+        before = await configured_neironych_reconciliation(session)
+        assert before.max_age_seconds == 86400
+        request = NeironychReconciliationPolicy(max_age_seconds=7200, revision=before.revision)
+        key = str(uuid.uuid4())
+
+        def update(*, confirmed, step_up_valid):
+            return AdminRuntimeService.set_neironych_reconciliation(
+                session, admin=admin, requested=request, idempotency_key=key,
+                request_id=str(uuid.uuid4()), confirmed=confirmed, step_up_valid=step_up_valid,
+            )
+
+        with pytest.raises(AdminPolicyError):
+            await update(confirmed=False, step_up_valid=True)
+        with pytest.raises(AdminPolicyError):
+            await update(confirmed=True, step_up_valid=False)
+
+        result, replayed = await update(confirmed=True, step_up_valid=True)
+        assert not replayed and result == {"max_age_seconds": 7200, "revision": before.revision + 1}
+        assert (await configured_neironych_reconciliation(session)).model_dump() == result
+        assert await update(confirmed=True, step_up_valid=True) == (result, True)
+        await session.rollback()
+
+
 @pytest.mark.asyncio
 async def test_old_accepted_neironych_job_is_parked_without_spending_and_allows_late_success(
     monkeypatch: pytest.MonkeyPatch,

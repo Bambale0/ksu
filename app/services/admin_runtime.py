@@ -28,6 +28,11 @@ from app.services.neironych_balance_alerts import (
     NeironychBalanceAlertService,
     balance_alert_policy,
 )
+from app.services.neironych_reconciliation_policy import (
+    SETTING_KEY as NEIRONYCH_RECONCILIATION_SETTING_KEY,
+    NeironychReconciliationPolicy,
+    configured_neironych_reconciliation,
+)
 from app.services.prompt_tool_routing import (
     PROMPT_TOOL_ROUTES_SETTING_KEY,
     configured_prompt_tool_routes,
@@ -56,6 +61,7 @@ class AdminRuntimeService:
             BALANCE_ALERT_SETTING_KEY: balance_alert.payload(),
             BROWSER_APPROVAL_SETTING_KEY: (await configured_browser_approval(session)).model_dump(),
             EMAIL_AUTH_SETTING_KEY: (await configured_email_auth(session)).model_dump(),
+            NEIRONYCH_RECONCILIATION_SETTING_KEY: (await configured_neironych_reconciliation(session)).model_dump(),
             ROUTES_SETTING_KEY: {**config, "options": route_options()},
             PROMPT_TOOL_ROUTES_SETTING_KEY: {**prompt_tool_routes, "options": prompt_tool_route_options()},
         }
@@ -125,6 +131,40 @@ class AdminRuntimeService:
             session, idempotency_key=idempotency_key, admin_user_id=admin.id,
             request_id=request_id, action="runtime.email_auth_limits",
             target_id=EMAIL_AUTH_SETTING_KEY,
+            request_payload=requested.model_dump(), operation=operation,
+        )
+
+    @staticmethod
+    async def set_neironych_reconciliation(
+        session: AsyncSession, *, admin: AdminAccount, requested: NeironychReconciliationPolicy,
+        idempotency_key: str, request_id: str, confirmed: bool, step_up_valid: bool,
+    ) -> tuple[dict[str, Any], bool]:
+        AdminPolicy.authorize_action(
+            admin, "runtime.neironych_generation_reconciliation",
+            confirmed=confirmed, step_up_valid=step_up_valid,
+        )
+
+        async def operation() -> dict[str, Any]:
+            initial = await configured_neironych_reconciliation(session)
+            await session.execute(insert(AdminRuntimeSetting).values(
+                key=NEIRONYCH_RECONCILIATION_SETTING_KEY, value=initial.model_dump(),
+                updated_by_admin_id=admin.id,
+            ).on_conflict_do_nothing(index_elements=[AdminRuntimeSetting.key]))
+            row = await session.scalar(select(AdminRuntimeSetting).where(
+                AdminRuntimeSetting.key == NEIRONYCH_RECONCILIATION_SETTING_KEY,
+            ).with_for_update().execution_options(populate_existing=True))
+            if row is None or row.value.get("revision") != requested.revision:
+                raise ValueError("Neironych reconciliation policy changed; reload before saving")
+            updated = requested.model_copy(update={"revision": requested.revision + 1}).model_dump()
+            row.value = updated
+            row.updated_by_admin_id = admin.id
+            await session.flush()
+            return updated
+
+        return await AdminCommandLedger.execute(
+            session, idempotency_key=idempotency_key, admin_user_id=admin.id,
+            request_id=request_id, action="runtime.neironych_generation_reconciliation",
+            target_id=NEIRONYCH_RECONCILIATION_SETTING_KEY,
             request_payload=requested.model_dump(), operation=operation,
         )
 

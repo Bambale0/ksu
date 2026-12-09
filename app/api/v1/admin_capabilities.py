@@ -20,6 +20,7 @@ from app.services.admin_promos import AdminPromoService
 from app.services.admin_runtime import AdminRuntimeService
 from app.services.browser_approval_policy import BrowserApprovalPolicy
 from app.services.email_auth_policy import EmailAuthPolicy
+from app.services.neironych_reconciliation_policy import NeironychReconciliationPolicy
 from app.services.admin_security import AdminAuthService
 from app.services.admin_support import AdminSupportService
 
@@ -977,6 +978,24 @@ async def web_admin_email_auth_limits(
 ) -> dict[str, Any]:
     result, replayed = await _commit(
         session, AdminRuntimeService.set_email_auth_limits(
+            session, admin=context.account, requested=payload,
+            idempotency_key=_require_idempotency(idempotency_key),
+            request_id=_request_id(request), confirmed=_confirmed(confirmation),
+            step_up_valid=AdminAuthService.step_up_valid(context.session),
+        ),
+    )
+    return {**result, "idempotency_replayed": replayed}
+
+
+@router.post("/runtime/neironych-generation-reconciliation")
+async def web_admin_neironych_generation_reconciliation(
+    payload: NeironychReconciliationPolicy, request: Request,
+    context: AdminRuntimeWriteDep, session: SessionDep,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    confirmation: Annotated[str | None, Header(alias="X-Admin-Confirm")] = None,
+) -> dict[str, Any]:
+    result, replayed = await _commit(
+        session, AdminRuntimeService.set_neironych_reconciliation(
             session, admin=context.account, requested=payload,
             idempotency_key=_require_idempotency(idempotency_key),
             request_id=_request_id(request), confirmed=_confirmed(confirmation),
