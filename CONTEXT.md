@@ -1,3 +1,9 @@
+## Active Fix — explicit Mini App top-up label (2026-12-09)
+
+- Baseline main and verified production `ab596d84a7cab051367ef07c936ab93d22fe9e08` (#706). The three header variants already call the existing payments handoff and display ROX; the shortened «Пополнить» label is the only requested behavior gap. Reuse shared button styling and existing Playwright fixtures; no prefactor, new configuration, or data/security/integration change.
+- Plan: replace the three visible labels with «Пополнить баланс», preserve handlers and amount, extend mobile 320/390 px Mini App geometry and standalone handoff assertions. Accept exact label, intact navigation and no clipped or overflowing label/header. Observability: existing exact-head/main browser reports, protected deploy and production SHA/HTTP smoke. Rollback by reverting the PR. No payment initiation or migration.
+- Guidance: KSU AGENTS, current product/test paths and CI; .agents indexes absent. Bambale0/skills working-copy overview (small tested fix; attempted TDD path absent), Claw architecture/release discipline, dev-agents-pack frontend and QA role split, anthropics webapp-testing (visible entrypoint assertions). Wondelai and agentskills README offered no task-specific implementation guidance.
+
 ## Active Fix — browser gate / release recovery (2026-12-07)
 
 - Baseline main `df173de1a501960e49bd71104ed28c5c9a8d32a7` (merged #698), production `d5a39270967289a3104d8dbb216994b6ecb1b69b`. Five of six main gates green. Run 47790151765 twice cancelled in WebKit after successful Chromium; cancelled-job logs unavailable (BlobNotFound). Deploy run 47790690829 twice failed at 1500-second gate wait before SSH. Latest browser retry stays running.
