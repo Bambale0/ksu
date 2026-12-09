@@ -129,11 +129,13 @@ test('shared work to author profile native Back returns to the work, not the pro
 });
 
 test('shared standalone Balance opens payments instead of the profile', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
   await installStickyTelegram(page, feedPayload);
   await mockApp(page);
 
   await page.goto(`/mini-app/?startapp=${encodeURIComponent(feedPayload)}`);
   await expect(page.getByText('Лента ROXY')).toBeVisible();
+  await expect(page.locator('.balance-button > span')).toHaveText('Пополнить баланс');
   await expect(page.locator('.balance-button')).toContainText('100 ROX');
 
   const sourceUrl = page.url();

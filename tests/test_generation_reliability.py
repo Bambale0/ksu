@@ -508,6 +508,166 @@ async def test_generation_hard_timeout_reconciles_accepted_task_without_refund(
         assert expired_wallet.balance == Decimal("0")
 
 
+
+
+@pytest.mark.asyncio
+async def test_neironych_reconciliation_policy_is_validated_and_audited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pydantic import ValidationError
+
+    from app.services.admin_policy import AdminPolicyError
+    from app.services.admin_runtime import AdminRuntimeService
+    from app.services.neironych_reconciliation_policy import (
+        NeironychReconciliationPolicy,
+        configured_neironych_reconciliation,
+    )
+
+    monkeypatch.setattr(settings, "neironych_generation_reconcile_max_age_seconds", 86400)
+    for invalid in (3599, 604801, "86400"):
+        with pytest.raises(ValidationError):
+            NeironychReconciliationPolicy.model_validate({"max_age_seconds": invalid})
+
+    user, _ = await _create_user_with_wallet("Reconciliation policy administrator")
+    async with SessionFactory() as session:
+        admin = AdminAccount(user_id=user.id, role="owner", is_active=True)
+        session.add(admin)
+        await session.flush()
+        before = await configured_neironych_reconciliation(session)
+        assert before.max_age_seconds == 86400
+        request = NeironychReconciliationPolicy(max_age_seconds=7200, revision=before.revision)
+        key = str(uuid.uuid4())
+
+        def update(*, confirmed, step_up_valid):
+            return AdminRuntimeService.set_neironych_reconciliation(
+                session, admin=admin, requested=request, idempotency_key=key,
+                request_id=str(uuid.uuid4()), confirmed=confirmed, step_up_valid=step_up_valid,
+            )
+
+        with pytest.raises(AdminPolicyError):
+            await update(confirmed=False, step_up_valid=True)
+        with pytest.raises(AdminPolicyError):
+            await update(confirmed=True, step_up_valid=False)
+
+        result, replayed = await update(confirmed=True, step_up_valid=True)
+        assert not replayed and result == {"max_age_seconds": 7200, "revision": before.revision + 1}
+        assert (await configured_neironych_reconciliation(session)).model_dump() == result
+        assert await update(confirmed=True, step_up_valid=True) == (result, True)
+        await session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_old_accepted_neironych_job_is_parked_without_spending_and_allows_late_success(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.db.models import WalletTransaction
+    from app.services.generation_reliability import MANUAL_REVIEW_STATUS, NEIRONYCH_MANUAL_REVIEW_KEY
+    from app.services.media_assets import MediaAssetService
+    from app.services.neironych_generation_provider import NeironychGenerationProviderService
+
+    user, _ = await _create_user_with_wallet("Reconciliation budget")
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(settings, "neironych_generation_reconcile_max_age_seconds", 3600)
+    monkeypatch.setattr(settings, "neironych_poll_seconds", 0)
+
+    async with SessionFactory() as session:
+        generations = []
+        for provider, elapsed in [("neironych", 3601), ("neironych", 3000), ("kie", 3601)]:
+            g = Generation(
+                user_id=user.id,
+                kind="text_to_video",
+                status="generating",
+                prompt="synthetic fixture",
+                cost_rox=Decimal("3"),
+                provider=provider,
+                external_id=str(uuid.uuid4()),
+                parameters={
+                    "_reconciliation_required": True,
+                    "_reconciliation_reason": "hard_timeout",
+                    "_reconciliation_started_at": (now - timedelta(seconds=elapsed)).isoformat(),
+                },
+            )
+            generations.append(g)
+            session.add(g)
+        await session.flush()
+        outbox = [GenerationOutboxService.add(session, g.id) for g in generations]
+        await session.flush()
+        target, fresh, other = [(g.id, g.external_id, o.id) for g, o in zip(generations, outbox)]
+        outbox[0].status = "processing"
+        outbox[0].lease_until = now + timedelta(seconds=60)
+        await session.commit()
+
+    await GenerationWorkerService._park_expired_neironych_reconciliation()
+    await GenerationWorkerService._park_expired_neironych_reconciliation()
+
+    calls = []
+    state = "expired"
+
+    class Client:
+        def __init__(self, *_args):
+            pass
+
+        async def get_video(self, request_id):
+            calls.append(("get", request_id))
+            return state, "upstream timeout" if state == "expired" else None, {}
+
+        async def download_content_to(self, request_id, path, *, max_bytes):
+            calls.append(("download", request_id))
+            path.write_bytes(b"fixture video")
+            return "video/mp4"
+
+        async def aclose(self):
+            pass
+
+    async def persist_asset(*args, **kwargs):
+        calls.append(("persist", None))
+        return object()
+
+    monkeypatch.setattr("app.services.neironych_generation_provider.NeironychVideoClient", Client)
+    monkeypatch.setattr(MediaAssetService, "persist_ready_local_file", persist_asset)
+    monkeypatch.setattr(MediaAssetService, "public_view", lambda asset: {"url": "https://example.test/fixture.mp4"})
+
+    gid, external_id, outbox_id = target
+    async with SessionFactory() as session:
+        await GenerationOutboxService.release(session, outbox_id, error="late worker release")
+        parked = await session.get(Generation, gid)
+        queue = await session.get(GenerationOutbox, outbox_id)
+        assert parked.status == "generating" and parked.parameters[NEIRONYCH_MANUAL_REVIEW_KEY]
+        assert queue.status == MANUAL_REVIEW_STATUS and queue.lease_until is None
+        for other_gid, _, other_outbox_id in (fresh, other):
+            assert not (await session.get(Generation, other_gid)).parameters.get(NEIRONYCH_MANUAL_REVIEW_KEY)
+            assert (await session.get(GenerationOutbox, other_outbox_id)).status == "pending"
+
+    async with SessionFactory() as session:
+        await NeironychGenerationProviderService.sync_video(session, request_id=external_id, generation_id=gid)
+        assert calls == []
+    async with SessionFactory() as session:
+        result = await NeironychGenerationProviderService.sync_video(
+            session, request_id=external_id, generation_id=gid, allow_manual_review=True,
+        )
+        assert (result.status, result.provider, result.external_id) == ("generating", "neironych", external_id)
+        assert calls == [("get", external_id)]
+
+    state = "succeeded"
+    for _ in range(2):
+        async with SessionFactory() as session:
+            result = await NeironychGenerationProviderService.sync_video(
+                session, request_id=external_id, generation_id=gid, allow_manual_review=True,
+            )
+            assert result.status == "succeeded"
+            assert result.result_url == "https://example.test/fixture.mp4"
+    assert calls.count(("download", external_id)) == calls.count(("persist", None)) == 1
+
+    async with SessionFactory() as session:
+        await GenerationOutboxService.release(session, outbox_id, error="late terminal release")
+        assert (await session.get(GenerationOutbox, outbox_id)).status == "completed"
+        assert not (
+            await session.scalars(
+                select(WalletTransaction).where(WalletTransaction.reference_id == str(gid))
+            )
+        ).all()
+
+
 @pytest.mark.asyncio
 async def test_generation_hard_timeout_does_not_overwrite_concurrent_terminal_state(
     monkeypatch: pytest.MonkeyPatch,

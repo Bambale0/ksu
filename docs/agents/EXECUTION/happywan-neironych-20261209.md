@@ -11,3 +11,5 @@ Neironych source: `ee5a1f98c54563e7c35b5bee81ef97889e759fdb`. Public catalog adv
 The transport tests exercise native HTTP and contract validation. Wallet/DB, saved media ownership, idempotent product admission, quote/reconciliation, Telegram/Mini App/web, trends/history, production and delivery acceptance remain separate release gates. No local rates or model availability changes are needed for transport.
 
 Local verification: initial regression reproduced missing HappyWan dispatch. Expanded mock/contract suite: 116 passed; three existing Kling database tests could not connect to local PostgreSQL. Ruff passed for all changed Python files. Exact-head GitHub Actions and paid live media smoke are release gates.
+
+Preparation refresh: candidate combines the original transport-only patch with exact main `fd572f3be3358f68f6c996532c1f60121018578d`. No public model, retailer pricing, queue target, authorized-reference handling or user-switching changes are included. Keep this PR a draft while validating the mocked provider contract; a live paid end-to-end result and approved contract economics are separate product-release gates.

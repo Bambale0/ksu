@@ -158,6 +158,7 @@ class Settings(BaseSettings):
     generation_hard_timeout_seconds: int = 7200
     generation_reconcile_interval_seconds: int = 60
     generation_reconcile_stale_seconds: int = 60
+    neironych_generation_reconcile_max_age_seconds: int = Field(default=86400, ge=3600, le=604800)
     generation_recovery_batch_size: int = 50
 
     media_worker_poll_seconds: int = 5
