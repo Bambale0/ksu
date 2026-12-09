@@ -746,7 +746,7 @@ export function RoxySocialApp() {
           <span className="brand-copy"><strong>ROXY</strong><small>Студия творчества</small></span>
         </button>
         <button id="balance" className="balance-button" type="button" onClick={openPayments}>
-          <span>Пополнить</span><strong>{me ? `${compact(me.balance_rox)} ROX` : "—"}</strong>
+          <span>Пополнить баланс</span><strong>{me ? `${compact(me.balance_rox)} ROX` : "—"}</strong>
         </button>
       </header>
 
