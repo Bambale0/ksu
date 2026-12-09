@@ -246,6 +246,7 @@ test('tablet balance button hands off to browser and payments page fits viewport
   await page.goto('/mini-app/?route=home');
   await expectApplicationSurfaceReady(page, fixture);
   const home = page.url();
+  await expect(page.locator('.balance-button > span')).toHaveText('Пополнить');
   await page.locator('.balance-button').click();
   await expect.poll(() => page.evaluate(() => window.__qaExternalLinks || [])).toEqual([
     new URL('/login?section=payments', home).href,

@@ -134,6 +134,7 @@ test('shared standalone Balance opens payments instead of the profile', async ({
 
   await page.goto(`/mini-app/?startapp=${encodeURIComponent(feedPayload)}`);
   await expect(page.getByText('Лента ROXY')).toBeVisible();
+  await expect(page.locator('.balance-button > span')).toHaveText('Пополнить');
   await expect(page.locator('.balance-button')).toContainText('100 ROX');
 
   const sourceUrl = page.url();
