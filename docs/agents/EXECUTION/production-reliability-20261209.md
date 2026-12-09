@@ -1,6 +1,6 @@
 # Production reliability remediation — KSU / ROXY
 
-Дата: 2026-12-09. Статус: **план; один ограниченный P1-срез в production**, остальные пункты открыты.
+Дата: 2026-12-09. Статус: **план; ограниченные P1/P2-срезы в production**, остальные пункты открыты.
 Baseline main на момент подготовки: `fea3003305823c8c94b8ecb15985f791623c8edd`. Перед реализацией повторно проверить актуальный main, production revision, открытые PR и CI.
 
 ## 1. Цель и границы
@@ -22,7 +22,8 @@ Baseline main на момент подготовки: `fea3003305823c8c94b8ecb15
 ## Progress — 2026-12-09
 
 - [#710](https://github.com/Bambale0/ksu/pull/710) delivered the bounded automatic reconciliation slice for accepted Neironych jobs; protected [production deployment](https://github.com/Bambale0/ksu/actions/runs/48329960755) and public release marker matched `fd572f3be3358f68f6c996532c1f60121018578d`. The current legacy candidate moved to durable manual review without new submissions or a ledger mutation. Provider status was checked with an existing-task GET; no terminal outcome was proven. P1-B is therefore partial (scope is Neironych, not all retry paths), while P1-A financial resolution remains open.
-- Disk pressure was measured read-only; safe cache cleanup has not been authorized or performed. HTML no-store and bounded client chunk recovery already exist; retaining old hashed chunks across a deployment and other P2 repairs are not part of #710.
+- [#711](https://github.com/Bambale0/ksu/pull/711) delivered verified stale-bootstrap recovery to production on `dde6fe959812fd409e632e436600145f870bcf6f` ([protected deploy](https://github.com/Bambale0/ksu/actions/runs/48349324310)). Both public entrypoints returned HTTP 200; their HTML bootstrap SHA and no-store release marker matched the server. Chromium and WebKit reproduced a missing initial hashed script and verified a single reload, no loop, same-build/offline/no-unrelated reload. Physical Telegram/iPhone and historical asset retention remain unverified/not added, so P2-D is partial.
+- Disk pressure was measured read-only; safe cache cleanup has not been authorized or performed. Other P2 work remains open.
 
 ## 2. Очерёдность и execution ledger
 
