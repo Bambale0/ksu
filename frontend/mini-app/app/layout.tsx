@@ -5,6 +5,7 @@ import { ClipboardCompatibilityBridge } from "@/components/clipboard-compatibili
 import { OnboardingRequiredBoundary } from "@/components/onboarding-required-boundary";
 import { TelegramAuthBoundary } from "@/components/telegram-auth-boundary";
 import { GenerationDeliveryBridge } from "@/components/generation-delivery-bridge";
+import { earlyChunkRecoveryScript } from "@/lib/chunk-recovery";
 import "./globals.css";
 import "./loader.css";
 import "./catalog.css";
@@ -75,6 +76,13 @@ const telegramSdkEnabled = process.env.ROXY_E2E !== "1";
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="ru">
+      <head>
+        <script
+          id="roxy-early-chunk-recovery"
+          data-release-sha={process.env.NEXT_PUBLIC_BUILD_ID || "unknown"}
+          dangerouslySetInnerHTML={{ __html: earlyChunkRecoveryScript }}
+        />
+      </head>
       <body>
         <Script id="roxy-launch-snapshot" strategy="beforeInteractive">{launchSnapshot}</Script>
         {telegramSdkEnabled ? <Script src="https://telegram.org/js/telegram-web-app.js?63" strategy="beforeInteractive" /> : null}

@@ -13,3 +13,13 @@ The transport tests exercise native HTTP and contract validation. Wallet/DB, sav
 Local verification: initial regression reproduced missing HappyWan dispatch. Expanded mock/contract suite: 116 passed; three existing Kling database tests could not connect to local PostgreSQL. Ruff passed for all changed Python files. Exact-head GitHub Actions and paid live media smoke are release gates.
 
 Preparation refresh: candidate combines the original transport-only patch with exact main `fd572f3be3358f68f6c996532c1f60121018578d`. No public model, retailer pricing, queue target, authorized-reference handling or user-switching changes are included. Keep this PR a draft while validating the mocked provider contract; a live paid end-to-end result and approved contract economics are separate product-release gates.
+
+
+## 2026-12-11 product audit and implementation increment
+
+- Existing shared generation admission, versioned pricing, PostgreSQL outbox, reference library, Neironych immutable submission and finalizer were reviewed. Public model not enabled: all product surfaces must use one quote/debit policy.
+- Connected HappyWan to native worker dispatch and translated ROXY canonical image/video/audio slots to native fields, preserving order and duplicates. Registered exclusive Neironych routing with compatibility for the historical provider settings migration.
+- Added a Decimal billing primitive for measured output plus measured input video milliseconds; it rejects missing/invalid durations, too many slots and non-finite/non-positive rates. It is not yet wired into wallet admission; do not activate the product using the generic 2x surcharge.
+- Verified at `a316e54a809a69df2d24cae76169abebc6288d2d`: standalone Python on the test seam, without database/provider calls: four changed Python files compiled, nine isolated tests passed (including invalid-input subtests). The newly added repository pytest worker/replay and routing tests still require exact-head CI. No paid request, production database or deployment.
+- Main synchronization: the only merge conflict was concurrent top-of-file CONTEXT.md additions. Preserve both entries and all main changes; do not overwrite other PRs. 
+- Remaining acceptance: register gated model and UI schema, explicit operator-owned ROX rates, trusted ownership and server-measured duration throughout quote/create/batch/trends, inherited edit duration, repeat/history slot preservation, end-to-end wallet/outbox/media delivery tests, all required CI checks, authorized paid smoke and production SHA verification.
