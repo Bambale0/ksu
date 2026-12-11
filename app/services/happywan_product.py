@@ -149,6 +149,10 @@ async def prepare(session: Any, parameters: dict[str, Any], *,
             if url not in measured:
                 measured[url] = await measured_video_ms(session, url)
     durations = [measured[url] for url in refs] if not future else []
+    if any(not 2_000 <= duration <= 45_000 for duration in durations):
+        raise ValueError("Длительность каждого видеореференса HappyWan должна быть от 2 до 45 секунд")
+    if sum(durations) > 45_000:
+        raise ValueError("Общая длительность видеореференсов HappyWan не должна превышать 45 секунд")
     output_ms = durations[0] if clean.get("scenario") == "edit" else clean["duration"] * 1000
     seconds, cost = calculate_happywan_charge(output_duration_ms=output_ms,
         reference_video_durations_ms=durations, unit_price_rox=rate)

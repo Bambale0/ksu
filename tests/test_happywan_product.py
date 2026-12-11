@@ -73,6 +73,33 @@ async def test_unverified_video_rejected_before_billing(enabled):
             parameters={"reference_video_urls": [VIDEO]})
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("duration_ms", "count", "expected_error"),
+    [(1999, 1, "каждого"), (45001, 1, "каждого"), (22501, 2, "Общая")],
+)
+async def test_video_reference_duration_limits_checked_before_quote(enabled, duration_ms, count, expected_error):
+    reference = SimpleNamespace(duration_ms=duration_ms, probe_status="ready", kind="video", video_codec="h264")
+    session = SimpleNamespace(info={"current_user_id": uuid4()}, scalar=AsyncMock(return_value=reference))
+    with pytest.raises(ValueError, match=expected_error):
+        await GenerationService.prepare_request(
+            session, model_id="happywan", prompt="Golden reference",
+            parameters={"duration": 5, "reference_video_urls": [VIDEO] * count},
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("duration_ms", "count", "expected"), [(2000, 1, "49.00"), (22500, 2, "350.00")])
+async def test_video_reference_duration_boundaries_are_inclusive(enabled, duration_ms, count, expected):
+    reference = SimpleNamespace(duration_ms=duration_ms, probe_status="ready", kind="video", video_codec="h264")
+    session = SimpleNamespace(info={"current_user_id": uuid4()}, scalar=AsyncMock(return_value=reference))
+    _, _, cost, _, _ = await GenerationService.prepare_request(
+        session, model_id="happywan", prompt="Golden reference",
+        parameters={"duration": 5, "reference_video_urls": [VIDEO] * count},
+    )
+    assert cost == Decimal(expected)
+
+
 def test_happywan_trend_declares_video_and_photo_slots():
     from app.services.trends import TrendService
     recipe = TrendService.normalize_recipe("Test", {
