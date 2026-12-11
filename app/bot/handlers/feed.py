@@ -14,11 +14,13 @@ from aiogram.types import (
     InputMediaPhoto,
     InputMediaVideo,
     Message,
+    WebAppInfo,
 )
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards import BACK_TEXT, back_menu
+from app.core.config import settings
 from app.services.feed import FeedError, FeedNotFoundError, FeedService
 from app.services.feed_links import FeedDeepLink
 from app.services.users import UserService
@@ -508,6 +510,26 @@ async def feed_remix(
         return
     user = await UserService.get_or_create(session, callback.from_user)
     try:
+        surface = _surface_for_context(context)
+        source = await FeedService.assert_surface_visible(session, generation_id, surface=surface)
+        if (source.parameters or {}).get("_model_id") == "happywan":
+            if source.source_feed_gen_id is not None:
+                await callback.answer("Эту работу нельзя повторить", show_alert=True)
+                return
+            message = callback.message
+            base = settings.public_base_url.rstrip("/")
+            if not message or message.chat.type != "private" or not base.startswith("https://"):
+                await callback.answer("Откройте ленту в мини-приложении", show_alert=True)
+                return
+            url = f"{base}/mini-app/remix/?source={generation_id}&surface={surface}"
+            await message.answer(
+                "Откройте повтор, добавьте свои материалы и проверьте цену.",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text="Повторить в HappyWan", web_app=WebAppInfo(url=url)),
+                ]]),
+            )
+            await callback.answer()
+            return
         await FeedService.remix(
             session,
             redis,

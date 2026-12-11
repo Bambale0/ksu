@@ -107,6 +107,7 @@ export default function FeedRemixPage() {
 
   const referenceRequirements = draft?.reference_requirements ?? EMPTY_REFERENCE_REQUIREMENTS;
   const isSeedanceAuthorReplay = typeof draft?.source_has_video_reference === "boolean";
+  const isHappyWan = draft?.effective_model_id === "happywan";
   const sourceHasVideoReference = draft?.source_has_video_reference === true;
 
   const requirementsMet = useMemo(() => (
@@ -180,6 +181,7 @@ export default function FeedRemixPage() {
         });
       }
       setReferences((current) => {
+        if (isHappyWan) return [...current, ...added];
         const ids = new Set(current.map((item) => item.id));
         return [...current, ...added.filter((item) => !ids.has(item.id))];
       });
@@ -322,7 +324,7 @@ export default function FeedRemixPage() {
               </label>}
 
               {references.length ? <div className="upload-list">
-                {references.map((reference) => <button type="button" key={reference.id} onClick={() => { quoteSeq.current += 1; setQuote(null); setReferences((current) => current.filter((item) => item.id !== reference.id)); }}>{reference.name} ×</button>)}
+                {references.map((reference, index) => <button type="button" key={`${reference.id}-${index}`} onClick={() => { quoteSeq.current += 1; setQuote(null); setReferences((current) => current.filter((item, position) => isHappyWan ? position !== index : item.id !== reference.id)); }}>{reference.name} ×</button>)}
               </div> : null}
 
               {!requirementsMet ? <p className="muted">Сначала добавьте все свои референсы, которые нужны для этой работы.</p> : null}

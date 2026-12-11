@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentUserDep, RedisDep, SessionDep
 from app.services.feed import FeedError, FeedNotFoundError
-from app.services.feed_remix import FeedRemixReferenceError, FeedRemixService
+from app.services.feed_remix import HAPPYWAN_MAX_FEED_REFERENCES, FeedRemixReferenceError, FeedRemixService
 from app.services.model_catalog import InvalidModelParametersError, UnknownModelError
 from app.services.wallet import InsufficientBalanceError
 
@@ -18,7 +18,7 @@ router = APIRouter(tags=["feed"])
 class RemixCompositionRequest(BaseModel):
     surface: Literal["feed", "profile"] = "feed"
     prompt: str | None = Field(default=None, max_length=30000)
-    reference_ids: list[uuid.UUID] = Field(default_factory=list, max_length=48)
+    reference_ids: list[uuid.UUID] = Field(default_factory=list, max_length=HAPPYWAN_MAX_FEED_REFERENCES)
     confirm_own_references: bool = False
     aspect_ratio: str | None = Field(default=None, max_length=32)
     resolution: str | None = Field(default=None, max_length=16)
