@@ -205,6 +205,24 @@ def test_every_callable_model_has_a_normalizable_golden_payload(model: dict[str,
 def test_historical_provider_specs_stay_normalizable_for_recovery(model: dict[str, Any]) -> None:
     schema = build_public_model_ui_schema(model)
     fields = {item["name"] for item in schema.get("fields", [])}
+    if model["id"] == "happywan":
+        from app.services.neironych_video_contracts import normalize_neironych_video_input
+
+        # HappyWan presents a separate scenario switch and has no KIE route.
+        assert fields == set(model["known_fields"]) - {"scenario"}
+        assert [item["id"] for item in schema["scenario"]["items"]] == ["generate", "edit"]
+        parameters, _ = _minimal(model)
+        spec = ModelCatalog.get("happywan")
+        ModelCatalog._validate_model_rules(spec, parameters)
+        assert normalize_neironych_video_input("happywan", parameters) == {
+            "prompt": "Golden contract test",
+            "duration": 5,
+            "resolution": "720p",
+            "aspect_ratio": "16:9",
+            "generate_audio": True,
+            "n": 1,
+        }
+        return
     assert fields == set(model["known_fields"])
 
     parameters, _billing_seconds = _minimal(model)
