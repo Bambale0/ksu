@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -126,3 +127,27 @@ def prepare_happywan_product_recipe(
     if result.get("scenario") == "references":
         result["scenario"] = "reference"
     return result
+
+
+def calculate_happywan_charge(
+    *, output_duration_ms: int, reference_video_durations_ms: list[int],
+    unit_price_rox: Decimal,
+) -> tuple[Decimal, Decimal]:
+    """Price measured output and video reference durations at one retail rate.
+
+    Callers must supply server-verified metadata, not client billing_seconds.
+    The edit caller must resolve the inherited output duration independently.
+    Keep milliseconds until the final wallet rounding; count repeated slots.
+    """
+    if not isinstance(reference_video_durations_ms, list) or len(reference_video_durations_ms) > 10:
+        raise ValueError("HappyWan accepts at most ten video reference durations")
+    durations = [output_duration_ms, *reference_video_durations_ms]
+    if any(type(value) is not int or value <= 0 for value in durations):
+        raise ValueError("HappyWan requires positive verified media durations")
+    if not isinstance(unit_price_rox, Decimal) or not unit_price_rox.is_finite() or unit_price_rox <= 0:
+        raise ValueError("HappyWan requires an explicit positive retail tariff")
+    seconds = Decimal(sum(durations)) / Decimal(1000)
+    cost = (seconds * unit_price_rox).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if cost <= 0:
+        raise ValueError("HappyWan charge must be positive")
+    return seconds, cost
