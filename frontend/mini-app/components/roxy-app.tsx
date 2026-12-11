@@ -204,7 +204,9 @@ function buildPayload(model: GenerationModel, draft: Draft): Record<string, unkn
     parameters,
     quantity,
   };
-  if (draft.billing_seconds) payload.billing_seconds = Number(draft.billing_seconds);
+  if (model.id === "happywan" && typeof parameters.duration === "string" && /^\d+$/.test(parameters.duration)) parameters.duration = Number(parameters.duration);
+  if (model.id === "happywan" && draft.scenario === "edit") parameters.scenario = "edit";
+  if (model.id !== "happywan" && draft.billing_seconds) payload.billing_seconds = Number(draft.billing_seconds);
   return payload;
 }
 
@@ -568,6 +570,10 @@ function CreateScreen({ models, families, me, onBalance, onCreated, showToast }:
     }
     const values = { ...draft.values };
     for (const key of scenario?.clear_fields || []) delete values[key];
+    if (selected.id === "happywan" && id === "generate") {
+      values.duration ??= selected.ui_schema?.defaults?.duration ?? 5;
+      values.aspect_ratio ??= selected.ui_schema?.defaults?.aspect_ratio ?? "16:9";
+    }
     persist(selected.id, { ...draft, scenario: id, values });
   };
 

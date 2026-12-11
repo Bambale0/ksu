@@ -52,6 +52,7 @@ GROK_VIDEO_RATIOS = ["16:9", "9:16", "1:1", "2:3", "3:2"]
 # model pages: examples are used where the page exposes only an example value;
 # documented ranges are expanded for user-facing select controls.
 KIE_DURATION_OPTIONS: dict[str, list[int]] = {
+    "happywan": list(range(2, 46)),
     "kling-4.0": list(range(3, 31)),
     "kling-4.0-keyframe": list(range(3, 31)),
     "wan-2.7-t2v": [5],
@@ -71,6 +72,7 @@ KIE_DURATION_OPTIONS: dict[str, list[int]] = {
 }
 
 MODEL_FIELD_SUGGESTIONS: dict[str, dict[str, list[str]]] = {
+    "happywan": {"resolution": ["480p", "720p", "1080p"], "aspect_ratio": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "adaptive"]},
     "kling-4.0": {"resolution": ["720p", "1080p"], "aspect_ratio": ["16:9", "9:16", "1:1", "21:9"]},
     "kling-4.0-keyframe": {"resolution": ["720p", "1080p"], "aspect_ratio": ["16:9", "9:16", "1:1", "21:9"]},
     "nano-banana": {"aspect_ratio": NANO_LEGACY_RATIOS, "output_format": ["png", "jpeg"]},
@@ -114,6 +116,7 @@ MODEL_FIELD_SUGGESTIONS: dict[str, dict[str, list[str]]] = {
 }
 
 MODEL_DEFAULTS: dict[str, dict[str, Any]] = {
+    "happywan": {"duration": 5, "resolution": "720p", "aspect_ratio": "16:9", "generate_audio": True},
     "nano-banana": {"aspect_ratio": "1:1", "output_format": "png"},
     "nano-banana-edit": {"aspect_ratio": "1:1", "output_format": "png"},
     "nano-banana-pro": {"aspect_ratio": "1:1", "resolution": "1K", "output_format": "png"},
@@ -236,6 +239,18 @@ def build_public_model_ui_schema(model: dict[str, Any]) -> dict[str, Any]:
     schema = deepcopy(build_model_ui_schema(model))
     model_id = str(model["id"])
     _apply_model_contract(schema, model_id)
+    if model_id == "happywan":
+        fields = ["reference_image_urls", "reference_video_urls", "reference_audio_urls"]
+        schema["fields"] = [field for field in schema["fields"] if field["name"] != "scenario"]
+        schema["defaults"] = {"duration": 5, "resolution": "720p", "aspect_ratio": "16:9", "generate_audio": True}
+        schema["scenario"] = {"default": "generate", "items": [
+            {"id": "generate", "title": "Создать видео", "visible_fields": [*fields, "duration", "aspect_ratio"], "clear_fields": []},
+            {"id": "edit", "title": "Редактировать видео", "visible_fields": fields, "clear_fields": ["duration", "aspect_ratio"], "required_fields": ["reference_video_urls"]},
+        ]}
+        for field, label, maximum in zip(fields, ("Фото", "Видео", "Аудио"), (50, 10, 10)):
+            _patch_field(schema, field, label=label, max_items=maximum, required=False)
+        _patch_field(schema, "prompt", placeholder="Опишите видео. Для привязки используйте @Image 1, @Video 1, @Audio 1.")
+        schema["billing_source"] = "output_plus_reference_video"
     if model_id in SEEDANCE_MODELS:
         _patch_seedance_multiref_schema(schema, model_id)
         _patch_field(schema, "prompt", max_length=prompt_max_chars(model_id))

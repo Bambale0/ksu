@@ -39,7 +39,7 @@ def _caption(card: dict[str, object]) -> str:
         str(card.get("description") or ""),
         "",
         f"✨ {model_title}",
-        f"💎 {card.get('cost_credits')} кр. · ≈ {card.get('cost_rub')} ₽",
+        "💎 Стоимость по длительности видео" if card.get("cost_is_estimate") else f"💎 {card.get('cost_credits')} кр. · ≈ {card.get('cost_rub')} ₽",
     ]
     if min_refs:
         lines.append(f"🖼 Нужно примеров: от {min_refs}")

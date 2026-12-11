@@ -876,6 +876,7 @@ export default function TrendPage() {
   const [userValues, setUserValues] = useState<Record<string, string>>({});
   const [selectedQuality, setSelectedQuality] = useState("");
   const [selectedAspectRatio, setSelectedAspectRatio] = useState("");
+  const [happywanQuote, setHappywanQuote] = useState<{ key: string; cost: string; retail: string; free: boolean } | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -987,9 +988,20 @@ export default function TrendPage() {
   const qualityLabel = trend?.media_type === "image" ? "Разрешение" : "Качество видео";
   const aspectRatioOptions = explicitAspectRatioOptions(trend?.aspect_ratio_options);
   const chosenQuality = qualityOptions.find((option) => option.value === selectedQuality) || qualityOptions.find((option) => option.default) || qualityOptions[0] || null;
-  const displayedCost = chosenQuality?.cost_rox || trend?.cost_rox;
-  const displayedRetailCost = chosenQuality?.retail_cost_rox || trend?.retail_cost_rox;
-  const adminFree = Boolean(chosenQuality?.admin_free ?? trend?.admin_free);
+  const requiresQuote = trend?.model?.id === "happywan";
+  const quoteBody = {
+    reference_urls: references.map(item => item.url),
+    video_reference_urls: videoReferences.map(item => item.url),
+    user_values: userValues,
+    ...(chosenQuality ? { resolution: chosenQuality.value } : {}),
+    ...(trend?.reference_schema ? { reference_inputs: referenceInputs(trend.reference_schema, namedReferences) } : {}),
+    ...(selectedAspectRatio ? { aspect_ratio: selectedAspectRatio } : {}),
+  };
+  const quoteKey = JSON.stringify([trend?.id, quoteBody]);
+  const activeQuote = requiresQuote && happywanQuote?.key === quoteKey ? happywanQuote : null;
+  const displayedCost = activeQuote?.cost || chosenQuality?.cost_rox || trend?.cost_rox;
+  const displayedRetailCost = activeQuote?.retail || chosenQuality?.retail_cost_rox || trend?.retail_cost_rox;
+  const adminFree = activeQuote?.free ?? Boolean(chosenQuality?.admin_free ?? trend?.admin_free);
   const userFieldsReady = userFields.every((field) => userFieldValid(field, userValues[field.key] || ""));
   const aspectRatioReady = !aspectRatioOptions.length || aspectRatioOptions.includes(selectedAspectRatio);
   const referencesReady = trend?.reference_schema ? namedReferencesReady(trend.reference_schema, namedReferences)
@@ -1097,6 +1109,12 @@ export default function TrendPage() {
     setRunning(true);
     setError("");
     try {
+      if (requiresQuote && !activeQuote) {
+        const result = await api.quoteTrend(trend.id, quoteBody);
+        setHappywanQuote({ key: quoteKey, cost: result.cost_rox, retail: result.retail_cost_rox, free: result.admin_free });
+        setRunning(false);
+        return;
+      }
       const result = await api.runTrend(
         trend.id,
         references.map((item) => item.url),
@@ -1106,10 +1124,12 @@ export default function TrendPage() {
           videoReferenceUrls: videoReferences.map((item) => item.url),
           ...(trend.reference_schema ? { referenceInputs: referenceInputs(trend.reference_schema, namedReferences) } : {}),
           ...(selectedAspectRatio ? { aspectRatio: selectedAspectRatio } : {}),
+          ...(activeQuote ? { quotedCostRox: activeQuote.cost } : {}),
         },
       );
       window.location.assign(`/mini-app/?route=history&generation=${encodeURIComponent(result.id)}`);
     } catch (reason) {
+      if (requiresQuote) setHappywanQuote(null);
       const code = (reason as { failureCode?: string } | null)?.failureCode;
       setError(code === "insufficient_credits"
         ? "Недостаточно ROX для запуска тренда. Пополните баланс и попробуйте снова."
@@ -1148,7 +1168,7 @@ export default function TrendPage() {
             <div className="trend-meta">
               <span>{trendUsageLabel(trend.usage_count)}</span>
               <span>{trend.model?.title || "ROXY model"}</span>
-              <span>{adminFree ? "Бесплатно" : `${money(displayedCost)} ROX`}</span>
+              <span>{requiresQuote && !activeQuote && trend.cost_is_estimate ? "По длительности видео" : adminFree ? "Бесплатно" : `${money(displayedCost)} ROX`}</span>
               {trend.billing_seconds ? <span>{trend.billing_seconds} сек</span> : null}
               {chosenQuality ? <span>{chosenQuality.label || chosenQuality.value}</span> : null}
             </div>
@@ -1188,7 +1208,7 @@ export default function TrendPage() {
                 <div className={styles.qualityOptions} role="radiogroup" aria-label={qualityLabel}>
                   {qualityOptions.map((option) => {
                     const active = option.value === chosenQuality?.value;
-                    const price = optionPriceLabel(option);
+                    const price = requiresQuote && trend.cost_is_estimate ? "После расчёта" : optionPriceLabel(option);
                     return (
                       <button
                         key={option.value}
@@ -1294,7 +1314,7 @@ export default function TrendPage() {
             {error ? <div className="action-error" role="alert">{error}</div> : null}
             {trend.reference_schema && !ready ? <p className="muted">Загрузите обязательные референсы по порядку и заполните обязательные поля.</p> : null}
             <button className="primary wide" type="button" disabled={!ready || uploading || running} onClick={() => void run()}>
-              {running ? "Запускаю…" : adminFree ? "Сгенерировать бесплатно" : `Сгенерировать · ${money(displayedCost)} ROX`}
+              {running ? "Обрабатываю…" : requiresQuote && !activeQuote ? "Рассчитать стоимость" : adminFree ? "Сгенерировать бесплатно" : `Сгенерировать · ${money(displayedCost)} ROX`}
             </button>
             <button className="secondary wide" type="button" disabled={sharing} onClick={() => void share()}>
               {sharing ? "Готовлю ссылку…" : "Поделиться трендом"}

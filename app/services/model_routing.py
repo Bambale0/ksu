@@ -294,6 +294,10 @@ def _apply_wan_r2v_reference_contract(
 
 
 def _apply_reference_aliases(spec: ModelSpec, parameters: dict[str, Any], input_url: str | None) -> dict[str, Any]:
+    if spec.id == "happywan":
+        from app.services.happywan_product import canonical_parameters
+
+        return canonical_parameters(parameters, input_url=input_url)
     if spec.id in {"kling-4.0", "kling-4.0-keyframe"}:
         # These are distinct Kie contracts. Never silently turn a tail frame
         # into a first frame or discard unsupported media before validation.

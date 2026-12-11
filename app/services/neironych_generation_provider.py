@@ -33,6 +33,7 @@ from app.services.feed_static import FeedStaticStorage
 from app.services.generation_provider import GenerationProviderService
 from app.services.generation_provider_routing import idempotency_key, switch_to_fallback
 from app.services.generation_reliability import NEIRONYCH_MANUAL_REVIEW_KEY, GenerationOutboxService
+from app.services.happywan_contract import HAPPYWAN_MODEL, prepare_happywan_product_recipe
 from app.services.media_assets import MediaAssetService
 from app.services.neironych_video_contracts import (
     NeironychVideoContractError,
@@ -51,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 _SEEDANCE_MODELS = frozenset({"seedance-2.0", "seedance-2.5"})
 _GROK_MODELS = frozenset({"grok-video-1.5", "grok-video-t2v", "grok-video-i2v"})
-_VIDEO_MODELS = _SEEDANCE_MODELS | _GROK_MODELS | {"kling-4.0"}
+_VIDEO_MODELS = _SEEDANCE_MODELS | _GROK_MODELS | {"kling-4.0", HAPPYWAN_MODEL}
 _SEEDREAM_MODELS = frozenset({"seedream-5-pro-t2i", "seedream-5-pro-i2i"})
 _IMAGE_MODELS = _SEEDREAM_MODELS | frozenset({"nano-banana-pro", "nano-banana-2", "nano-banana-2-lite",
                           "gpt-image-2-t2i", "gpt-image-2-i2i"})
@@ -347,6 +348,8 @@ class NeironychGenerationProviderService:
                             raise NeironychVideoUnsupportedInput("Neironych Kling requires HTTPS references")
                         raw[field] = [cls._public_reference_url(item) for item in raw[field]]
                 raw = prepare_neironych_kling_input(raw)
+            if model_id == HAPPYWAN_MODEL:
+                raw = prepare_happywan_product_recipe(raw, resolve_url=cls._public_reference_url)
             payload = normalize_neironych_video_input(model, raw)
             if model_id in _SEEDANCE_MODELS:
                 validated_images = await normalize_seedance_image_references(model, payload)

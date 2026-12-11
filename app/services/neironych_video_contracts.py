@@ -5,6 +5,7 @@ import re
 from typing import Any
 from urllib.parse import urlsplit
 
+from app.services.happywan_contract import HAPPYWAN_MODEL, build_happywan_payload
 from app.services.seedance_reference_integrity import seedance_reference_requirements
 
 
@@ -269,6 +270,13 @@ def normalize_neironych_video_input(model: str, input_data: dict[str, Any]) -> d
         return _normalize_kling(input_data)
     if model == "grok-imagine-video-1.5":
         return _normalize_grok(input_data)
+    if model == HAPPYWAN_MODEL:
+        try:
+            payload = build_happywan_payload(input_data)
+        except ValueError as exc:
+            raise NeironychVideoContractError(str(exc)) from exc
+        payload.pop("model")
+        return payload
     family = _family(model)
     payload = deepcopy(input_data)
 

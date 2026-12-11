@@ -169,11 +169,12 @@ def _normalize_provider_payload(model: dict[str, Any], clean: dict[str, Any]) ->
 
 def test_golden_payload_inventory_covers_current_contracts() -> None:
     assert len(ModelCatalog.list()) == 25
-    assert len(REGISTERED_MODELS) == 48
+    assert len(REGISTERED_MODELS) == 49
+    assert "happywan" in {item["id"] for item in REGISTERED_MODELS}
     assert len(CALLABLE_MODELS) >= 25
     assert set(ACTIVE_NEW_WORK_MODEL_IDS) <= set(ModelCatalog._by_id)
     assert MUSIC_MODEL_ID == "suno-v5.5"
-    assert len(REGISTERED_MODELS) + 1 == 49
+    assert len(REGISTERED_MODELS) + 1 == 50
 
 
 @pytest.mark.parametrize("model", CALLABLE_MODELS, ids=lambda item: f"callable:{item['id']}")
@@ -204,6 +205,24 @@ def test_every_callable_model_has_a_normalizable_golden_payload(model: dict[str,
 def test_historical_provider_specs_stay_normalizable_for_recovery(model: dict[str, Any]) -> None:
     schema = build_public_model_ui_schema(model)
     fields = {item["name"] for item in schema.get("fields", [])}
+    if model["id"] == "happywan":
+        from app.services.neironych_video_contracts import normalize_neironych_video_input
+
+        # HappyWan presents a separate scenario switch and has no KIE route.
+        assert fields == set(model["known_fields"]) - {"scenario"}
+        assert [item["id"] for item in schema["scenario"]["items"]] == ["generate", "edit"]
+        parameters, _ = _minimal(model)
+        spec = ModelCatalog.get("happywan")
+        ModelCatalog._validate_model_rules(spec, parameters)
+        assert normalize_neironych_video_input("happywan", parameters) == {
+            "prompt": "Golden contract test",
+            "duration": 5,
+            "resolution": "720p",
+            "aspect_ratio": "16:9",
+            "generate_audio": True,
+            "n": 1,
+        }
+        return
     assert fields == set(model["known_fields"])
 
     parameters, _billing_seconds = _minimal(model)

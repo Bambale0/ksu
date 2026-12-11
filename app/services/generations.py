@@ -169,6 +169,9 @@ class GenerationService:
 
         routed = resolve_model_request(model_id, merged, input_url=input_url)
         merged = routed.parameters
+        if routed.model_id == "happywan":
+            from app.services.happywan_product import prepare
+            return await prepare(session, merged)
         if routed.model_id == "grok-image-t2i" and merged.get("aspect_ratio") in (None, ""):
             # The public Grok image card can route I2I -> T2I when no image is
             # supplied. The provider requires a concrete ratio even when the
@@ -257,6 +260,9 @@ class GenerationService:
         if prompt and not source.get("prompt"):
             source["prompt"] = prompt
         routed = resolve_model_request(model_id, source, input_url=input_url)
+        if routed.model_id == "happywan":
+            from app.services.happywan_product import prepare
+            return await prepare(session, routed.parameters, future_reference_fields=future_reference_fields)
         trusted_seconds = await resolve_trusted_billing_seconds(
             session, model_id=routed.model_id,
             parameters={key: value for key, value in routed.parameters.items() if key not in future_reference_fields},
@@ -313,7 +319,7 @@ class GenerationService:
             **clean,
             "_requested_model_id": requested_model_id,
             "_auto_routed": spec.id != requested_model_id,
-            "_auto_mode": "reference" if any(clean.get(key) for key in ("image_urls", "input_urls", "image_input", "image_url", "first_frame_url", "reference_image_urls", "video_urls", "video_url", "first_clip_url", "reference_video_urls")) else "text",
+            "_auto_mode": "reference" if any(clean.get(key) for key in ("image_urls", "input_urls", "image_input", "image_url", "first_frame_url", "reference_image_urls", "video_urls", "video_url", "first_clip_url", "reference_video_urls", "reference_audio_urls")) else "text",
             "_model_id": spec.id,
             "_model_title": spec.title,
             "_model_family": spec.family,
@@ -370,7 +376,7 @@ class GenerationService:
             raise ValueError("Explicit generation_id is supported only for single generation requests")
 
         # Scope all create paths before reading measured Kling 4 metadata.
-        scoped = model_id in {"kling-4.0", "kling-4.0-keyframe"}
+        scoped = model_id in {"kling-4.0", "kling-4.0-keyframe", "happywan"}
         info = session.info if scoped else {}
         previous_owner = info.get("current_user_id")
         if scoped:

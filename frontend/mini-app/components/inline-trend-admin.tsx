@@ -373,7 +373,7 @@ function ModelParameterControls({
         </label>;
       }
       if (field.suggestions?.length) {
-        return <label key={field.name}><span>{label}</span><select value={value == null ? "" : String(value)} onChange={(event) => onChange(field.name, event.target.value)}>
+        return <label key={field.name}><span>{label}</span><select value={value == null ? "" : String(value)} onChange={(event) => onChange(field.name, model?.id === "happywan" && field.name === "duration" && event.target.value !== "" ? Number(event.target.value) : event.target.value)}>
           {field.name === "aspect_ratio" ? <option value="">Выберите</option> : !field.required ? <option value="">Авто</option> : null}
           {field.suggestions.map((option) => <option value={String(option)} key={String(option)}>{String(option)}</option>)}
         </select></label>;
@@ -1252,7 +1252,7 @@ export function InlineTrendAdmin() {
           </div> : <small>Видео ещё не закреплено. Обычный тренд продолжит работать без него.</small>}
           {templateVideoUrl ? <ModelParameterControls model={selectedModel || undefined} parameters={pinnedParameters} onChange={updatePinnedParameter} /> : null}
         </div> : null}
-        {draft.modelId === "seedance-2.5" ? <small>
+        {["seedance-2.5", "happywan"].includes(draft.modelId) ? <small>
           Для видео, которое загрузит пользователь, укажите @Video1 в промпте
           (далее @Video2 и т. д.). Превью служит только образцом результата.
         </small> : null}
@@ -1307,9 +1307,23 @@ export function InlineTrendAdmin() {
           </div> : <small>Если пользователь ничего менять не должен — оставьте блок пустым.</small>}
           </div>
 
+          {draft.modelId === "happywan" ? <div className="inline-trend-user-fields-admin">
+            <label><span>Режим видео</span><select value={pinnedParameters.scenario === "edit" ? "edit" : "generate"} onChange={(event) => {
+              const mode = event.target.value;
+              setDraft(current => {
+                if (current.mode !== "legacy") return current;
+                const params = recipeParameters(current.parameters);
+                params.scenario = mode;
+                if (mode === "edit") { delete params.duration; delete params.aspect_ratio; }
+                return { ...current, parameters: JSON.stringify(params, null, 2), billingSeconds: mode === "edit" ? "" : current.billingSeconds };
+              });
+            }}><option value="generate">Создать видео</option><option value="edit">Редактировать исходное видео</option></select></label>
+            <ModelParameterControls model={pinnedParameters.scenario === "edit" && selectedModel ? {...selectedModel, ui_schema: selectedModel.ui_schema ? {...selectedModel.ui_schema, fields: (selectedModel.ui_schema.fields || []).filter(field => !["duration", "aspect_ratio"].includes(field.name))} : undefined} : selectedModel || undefined} parameters={pinnedParameters} onChange={(name, value) => updatePinnedParameter(name, name === "duration" && value !== "" ? Number(value) : value)} />
+            <small>Для видео-референсов стоимость будет рассчитана после загрузки пользователем.</small>
+          </div> : null}
           <div className="inline-trend-two-cols">
           <label><span>Что загружает пользователь</span><select value={draft.inputMode} onChange={(event) => chooseInputMode(event.target.value as "none" | "image")}><option value="none" disabled={Boolean(templateVideoUrl) && klingTrendRequiredImages(draft.prompt) > 0}>Ничего</option><option value="image" disabled={!referenceAllowed}>Фото / референс</option></select><small>{referenceAllowed ? "Модель поддерживает референсы" : "У выбранной модели нет входного изображения"}</small></label>
-          <label><span>Длительность, сек</span><input type="number" min={1} value={draft.billingSeconds} onChange={(event) => setDraft((current) => ({ ...current, billingSeconds: event.target.value }))} placeholder="Авто" /></label>
+          <label><span>Длительность, сек</span><input type="number" disabled={draft.modelId === "happywan" && pinnedParameters.scenario === "edit"} min={1} value={draft.billingSeconds} onChange={(event) => setDraft((current) => ({ ...current, billingSeconds: event.target.value }))} placeholder="Авто" /></label>
           </div>
 
           {!draft.referenceSchema && draft.inputMode === "image" ? <div className="inline-trend-two-cols"><label><span>Минимум фото</span><input type="number" min={templateVideoUrl ? 0 : 1} max={capacity} value={draft.minReferences} onChange={(event) => setDraft((current) => {
