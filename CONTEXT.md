@@ -1,3 +1,9 @@
+## Active Feature Execution — HappyWan product integration (#705, 2026-12-11)
+
+- Baseline main and last verified live Mini App `dde6fe959812fd409e632e436600145f870bcf6f`; candidate `7a886d7accbbac2d70c94fef3b52e81d176b6fa2`. Existing native HTTP adapter and contract tests do not connect HappyWan to the production generation worker or public catalog. Execution ledger: [HappyWan integration](docs/agents/EXECUTION/happywan-neironych-20261209.md).
+- Fresh provider model page verified: duration 2–45 s, 480p/720p/1080p, 50 image / 10 video / 10 audio slots; output seconds plus reference-video seconds are billable, audio/images are not; edit inherits duration/geometry. Do not copy the existing 2× video-reference surcharge or use client-supplied media duration. Public upstream RUB rates are not ROXY retail rates. Preserve slot order and duplicates; reuse owned-media checks, durable outbox, immutable submission, existing download/finalizer, delivery/history and versioned admin pricing.
+- Implement by tested vertical slices: canonical product adapter + worker dispatch; trusted owner-scoped duration and quote/debit policy with explicit positive resolution tariffs; catalog and dynamic UI admission gate; trend/workflow/replay preservation; exact-head CI and authorized paid smoke before exposing to customers. No new queue, separate balance, provider fallback or migration by default. Keep draft until complete; no production writes. See ledger for verification and remaining risks.
+
 ## Active Fix — bounded Neironych reconciliation (#709, 2026-12-09)
 
 - Baseline main and live `fea3003305823c8c94b8ecb15985f791623c8edd`. The generation worker marks accepted hard timeouts for reconciliation but its outbox and stale-row recovery continue indefinitely. Existing provider row locks/cadence and terminal finalizers are reusable. Production audit observed an old unresolved Grok job; this change does not assert external status.
