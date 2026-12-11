@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -93,3 +94,35 @@ def build_happywan_payload(recipe: dict[str, Any]) -> dict[str, Any]:
     if len(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()) >= 1024 * 1024:
         raise ValueError("HappyWan request exceeds the provider body limit")
     return payload
+
+
+def prepare_happywan_product_recipe(
+    recipe: dict[str, Any], *, resolve_url: Callable[[str], str],
+) -> dict[str, Any]:
+    """Translate ROXY's ordered media slots at the provider boundary.
+
+    The caller resolves only authorized product/workflow media. Do not merge
+    competing aliases or deduplicate identical URLs: prompt indices are stable.
+    """
+    result = dict(recipe)
+    for kind, (local, wire, maximum) in _REFERENCES.items():
+        canonical = f"reference_{kind.lower()}_urls"
+        aliases = [field for field in (canonical, local, wire) if field in result]
+        if len(aliases) > 1:
+            raise ValueError(f"Specify one {kind} reference list")
+        if not aliases:
+            continue
+        values = result.pop(aliases[0])
+        if not isinstance(values, (list, tuple)) or len(values) > maximum:
+            raise ValueError(f"HappyWan allows up to {maximum} {kind.lower()} references")
+        resolved: list[str] = []
+        for value in values:
+            if isinstance(value, dict) and set(value) == {"url"}:
+                value = value["url"]
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Invalid HappyWan {kind.lower()} reference")
+            resolved.append(_reference_url(resolve_url(value)))
+        result[local] = resolved
+    if result.get("scenario") == "references":
+        result["scenario"] = "reference"
+    return result
