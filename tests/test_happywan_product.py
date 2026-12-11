@@ -1,0 +1,108 @@
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import uuid4
+
+import pytest
+
+from app.core.config import settings
+from app.services import happywan_product as product
+from app.services.generations import GenerationService
+from app.services.model_catalog import ModelCatalog
+from app.services.model_ui_contract import build_public_model_ui_schema
+
+VIDEO = "https://example.com/ref.mp4"
+RATES = {"happywan": {"per_second": 7, "by_resolution": {"480p": 4, "720p": 7, "1080p": 15}}}
+
+
+@pytest.fixture
+def enabled(monkeypatch):
+    import json
+    monkeypatch.setattr(settings, "happywan_enabled", True)
+    monkeypatch.setattr(settings, "neironych_api_key", "test-only")
+    monkeypatch.setattr(settings, "generation_pricing_json", json.dumps(RATES))
+
+
+def test_catalog_is_gated_and_has_all_resolution_prices(monkeypatch, enabled):
+    assert "happywan" in {m["id"] for m in ModelCatalog.list()}
+    schema = build_public_model_ui_schema(ModelCatalog.get("happywan").public_dict())
+    fields = {f["name"]: f for f in schema["fields"]}
+    assert fields["reference_image_urls"]["max_items"] == 50
+    assert fields["reference_video_urls"]["max_items"] == 10
+    assert fields["reference_audio_urls"]["max_items"] == 10
+    monkeypatch.setattr(settings, "generation_pricing_json", "{}")
+    assert "happywan" not in {m["id"] for m in ModelCatalog.list()}
+    assert not product.available()
+
+
+@pytest.mark.asyncio
+async def test_quote_ignores_client_duration_and_counts_duplicate_video_slots(enabled):
+    session = SimpleNamespace(info={"current_user_id": uuid4()},
+        scalar=AsyncMock(return_value=SimpleNamespace(duration_ms=8250, probe_status="ready", kind="video", video_codec="h264")))
+    spec, clean, cost, seconds, rate = await GenerationService.prepare_request(
+        session, model_id="happywan", prompt="Video1 and Video2",
+        parameters={"duration": 5, "reference_video_urls": [VIDEO, VIDEO]},
+        billing_seconds=1,
+    )
+    assert spec.id == "happywan"
+    assert clean["reference_video_urls"] == [VIDEO, VIDEO]
+    assert cost == Decimal("150.50")
+    assert rate == Decimal("7")
+    assert seconds == 22
+    assert session.scalar.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_edit_inherits_source_length_and_ignores_fake_billing_seconds(enabled):
+    session = SimpleNamespace(info={"current_user_id": uuid4()},
+        scalar=AsyncMock(return_value=SimpleNamespace(duration_ms=8250, probe_status="ready", kind="video", video_codec="h264")))
+    _, clean, cost, _, _ = await GenerationService.prepare_request(
+        session, model_id="happywan", prompt="Edit Video1",
+        parameters={"scenario": "edit", "reference_video_urls": [VIDEO]},
+        billing_seconds=1,
+    )
+    assert "duration" not in clean and "aspect_ratio" not in clean
+    assert cost == Decimal("115.50")
+
+
+@pytest.mark.asyncio
+async def test_unverified_video_rejected_before_billing(enabled):
+    session = SimpleNamespace(info={"current_user_id": uuid4()}, scalar=AsyncMock(return_value=None))
+    with pytest.raises(ValueError, match="видео"):
+        await GenerationService.prepare_request(session, model_id="happywan", prompt="Video1",
+            parameters={"reference_video_urls": [VIDEO]})
+
+
+def test_happywan_trend_declares_video_and_photo_slots():
+    from app.services.trends import TrendService
+    recipe = TrendService.normalize_recipe("Test", {
+        "model_id": "happywan", "preview_url": "https://example.com/preview.mp4",
+        "prompt": "Image2 follows @Video 1", "parameters": {"duration": 5},
+    })
+    assert recipe["min_references"] == 2
+    assert recipe["video_reference_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_happywan_template_estimate_never_reads_fake_video_metadata(enabled):
+    session = SimpleNamespace(info={}, scalar=AsyncMock(side_effect=AssertionError("fake media lookup")))
+    _, _, cost, seconds, _ = await GenerationService.prepare_template_request(
+        session, model_id="happywan", prompt="Video1",
+        parameters={"duration": 5, "reference_video_urls": ["https://example.invalid/future.mp4"]},
+        future_reference_fields=("reference_video_urls",),
+    )
+    assert cost == Decimal("35.00") and seconds == 5
+    with pytest.raises(ValueError, match="видео"):
+        await GenerationService.prepare_request(session, model_id="happywan", prompt="Video1",
+            parameters={"duration": 5, "reference_video_urls": ["https://example.invalid/future.mp4"]})
+
+
+@pytest.mark.asyncio
+async def test_happywan_edit_template_price_is_unknown_until_upload(enabled):
+    session = SimpleNamespace(info={})
+    _, _, cost, seconds, _ = await GenerationService.prepare_template_request(
+        session, model_id="happywan", prompt="Video1",
+        parameters={"scenario": "edit", "reference_video_urls": ["https://example.invalid/future.mp4"]},
+        future_reference_fields=("reference_video_urls",),
+    )
+    assert cost == Decimal("0") and seconds is None

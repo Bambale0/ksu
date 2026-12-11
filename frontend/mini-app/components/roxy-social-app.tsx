@@ -311,11 +311,15 @@ function hydrateReuseDraft(model: GenerationModel, payload: RecreateGenerationPa
     ...(payload.parameters || {}),
     prompt: payload.prompt || "",
   });
+  if (model.id === "happywan" && values.scenario === "edit") {
+    delete values.duration;
+    delete values.aspect_ratio;
+  }
   return {
     values,
     // Feed repeats do not carry the parent's references: the user uploads
     // their own, so open the multireference scenario right away.
-    scenario: payload.references_required ? "references" : inferReuseScenario(model, values),
+    scenario: model.id === "happywan" ? (payload.parameters?.scenario === "edit" ? "edit" : "generate") : payload.references_required ? "references" : inferReuseScenario(model, values),
     billing_seconds: payload.billing_seconds ?? null,
     input_url: payload.input_url ?? null,
   };
@@ -348,7 +352,9 @@ function buildPayload(model: GenerationModel, draft: Draft): Record<string, unkn
     parameters,
   };
   if (draft.input_url) payload.input_url = draft.input_url;
-  if (draft.billing_seconds) payload.billing_seconds = Number(draft.billing_seconds);
+  if (model.id === "happywan" && typeof parameters.duration === "string" && /^\d+$/.test(parameters.duration)) parameters.duration = Number(parameters.duration);
+  if (model.id === "happywan" && draft.scenario === "edit") parameters.scenario = "edit";
+  if (model.id !== "happywan" && draft.billing_seconds) payload.billing_seconds = Number(draft.billing_seconds);
   return payload;
 }
 
@@ -813,7 +819,7 @@ function CatalogScreen({ canonicalHome = false, models, families, trends, onCrea
       {filteredTrends.slice(0, 12).map((trend) => <button className="ready-trend-card winter-trend-frame" data-trend-launch="true" type="button" key={trend.id} onClick={() => void onRunTrend(trend)}>
         {trend.preview_url ? <TrendPreviewMedia className="ready-trend-cover winter-trend-media" mediaType={trend.media_type} url={trend.preview_url} thumbnailUrl={trend.preview_thumbnail_url} /> : null}
         {trend.media_type === "video" ? <span className="ready-trend-video" aria-label="Видео"><Icon name={modelIcon(trend.media_type)} /></span> : null}
-        <span className="ready-trend-copy"><strong>{trend.title}</strong><span className="price-pill">{priceLabel(trend.cost_rox)}</span></span>
+        <span className="ready-trend-copy"><strong>{trend.title}</strong><span className="price-pill">{trend.cost_is_estimate && !trend.admin_free ? "По длительности видео" : priceLabel(trend.cost_rox)}</span></span>
       </button>)}
     </TrendCarousel>
     <style>{`
@@ -953,6 +959,10 @@ function CreateScreen({ launch, models, families, me, onBalance, onCreated, show
     }
     const values = { ...draft.values };
     for (const key of scenario?.clear_fields || []) delete values[key];
+    if (selected.id === "happywan" && id === "generate") {
+      values.duration ??= selected.ui_schema?.defaults?.duration ?? 5;
+      values.aspect_ratio ??= selected.ui_schema?.defaults?.aspect_ratio ?? "16:9";
+    }
     persist(selected.id, { ...draft, scenario: id, values });
   };
 

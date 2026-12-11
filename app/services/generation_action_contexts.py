@@ -131,6 +131,9 @@ def action_defaults(
     )
     reusable = GenerationActionService.reusable_parameters(generation, default_model_id)
     model_defaults = _model_ui_defaults(generation, action, default_model_id)
+    if default_model_id == "happywan" and reusable.get("scenario") == "edit":
+        model_defaults.pop("duration", None)
+        model_defaults.pop("aspect_ratio", None)
     input_url: str | None = generation.input_url
 
     if canonical in {"remix", "edit", "animate"}:

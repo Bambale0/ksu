@@ -348,7 +348,7 @@ def _recreate_payload_for_generation(generation: Generation) -> dict[str, object
         "model_id": model_id,
         "prompt": generation.prompt,
         "input_url": input_url,
-        "billing_seconds": params.get("_billing_seconds"),
+        "billing_seconds": None if model_id == "happywan" else params.get("_billing_seconds"),
         "parameters": clean,
     }
     if references_required:

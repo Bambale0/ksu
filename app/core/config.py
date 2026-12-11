@@ -94,6 +94,7 @@ class Settings(BaseSettings):
     nexus_test_task_lease_seconds: int = Field(default=90, ge=30, le=600)
     nexus_test_retry_max_seconds: int = Field(default=30, ge=3, le=300)
     nexus_test_hard_timeout_seconds: int = Field(default=1800, ge=60, le=7200)
+    happywan_enabled: bool = False
     neironych_api_key: str = ""
     neironych_request_timeout_seconds: int = Field(default=600, ge=1, le=600)
     neironych_poll_seconds: int = Field(default=10, ge=10, le=60)

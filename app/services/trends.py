@@ -17,6 +17,8 @@ from app.db.models import Generation
 from app.providers.nexus import NANO_BANANA_MAX_REFERENCES, NANO_BANANA_MODELS
 from app.services.credits import InternalCreditService
 from app.services.generations import GenerationService
+from app.services.happywan_contract import happywan_reference_requirements
+from app.services.billing_access import BillingAccessService
 from app.services.image_resolution_policy import image_resolution_options
 from app.services.kling4_contract import KLING4_MAX_IMAGE_REFERENCES, KLING4_MAX_TOTAL_REFERENCES
 from app.services.model_catalog import ModelCatalog, ModelSpec
@@ -115,6 +117,13 @@ class TrendService:
         seedance_requirements = (
             seedance_reference_requirements(prompt) if spec.family == "seedance" else {"image": 0, "video": 0, "audio": 0}
         )
+        if spec.id == "happywan":
+            seedance_requirements = happywan_reference_requirements(prompt)
+            if parameters.get("scenario") == "edit":
+                if seedance_requirements["video"] != 1:
+                    raise TrendRecipeError("Укажите одно исходное видео @Video1 для редактирования")
+                if "duration" in parameters or "aspect_ratio" in parameters:
+                    raise TrendRecipeError("Редактирование наследует длительность и формат исходного видео")
         if video_references(parameters) or parameters.get("input_video_url"):
             raise TrendRecipeError(
                 "Video references are not supported in trends; preview videos are display-only. "
@@ -153,7 +162,7 @@ class TrendService:
             reference_capacity = min(reference_capacity, remaining)
             default_max = reference_capacity
         video_reference_count = int(seedance_requirements["video"])
-        if video_reference_count and (spec.id != "seedance-2.5" or video_reference_count > SEEDANCE25_MAX_VIDEO_REFS):
+        if video_reference_count and (spec.id not in {"seedance-2.5", "happywan"} or video_reference_count > SEEDANCE25_MAX_VIDEO_REFS):
             raise TrendRecipeError("Video references are not supported in trends for this model or reference count")
         required_user_images = int(seedance_requirements["image"])
         if spec.id == "kling-4.0":
@@ -205,7 +214,7 @@ class TrendService:
                 raise TrendRecipeError(f"Модель поддерживает не более {reference_capacity} фото")
             customer_images = user_slots(reference_schema, "image")
             customer_videos = user_slots(reference_schema, "video")
-            if customer_videos and (spec.id != "seedance-2.5" or len(customer_videos) > SEEDANCE25_MAX_VIDEO_REFS):
+            if customer_videos and (spec.id not in {"seedance-2.5", "happywan"} or len(customer_videos) > SEEDANCE25_MAX_VIDEO_REFS):
                 raise TrendRecipeError("Модель не поддерживает пользовательские видеореференсы")
             if any(not s["required"] for s in customer_videos):
                 raise TrendRecipeError("Видеореференсы должны быть обязательными")
@@ -222,6 +231,10 @@ class TrendService:
         billing_seconds = int(billing_seconds_raw) if billing_seconds_raw not in (None, "") else None
         if billing_seconds is not None and billing_seconds <= 0:
             raise TrendRecipeError("billing_seconds must be positive")
+        if spec.id == "happywan" and parameters.get("scenario") != "edit":
+            if billing_seconds is not None:
+                parameters.setdefault("duration", billing_seconds)
+
         if (
             billing_seconds is not None
             and spec.duration_field
@@ -400,6 +413,7 @@ class TrendService:
             "cost_credits": TrendService._amount(cost),
             "cost_rub": TrendService._amount(InternalCreditService.rubles_for(cost)),
             "billing_seconds": seconds,
+            **({"cost_is_estimate": True} if spec.id == "happywan" and recipe["video_reference_count"] else {}),
             "reference_requirements": {
                 "kind": "image" if recipe["template_video_url"] and recipe["max_references"] else "multimodal" if recipe["video_reference_count"] and recipe["max_references"]
                 else "video" if recipe["video_reference_count"] else recipe["input_mode"],
@@ -426,9 +440,8 @@ class TrendService:
         }
 
     @staticmethod
-    async def run(
+    async def _prepare_run(
         session: AsyncSession,
-        redis: Redis,
         *,
         user_id: uuid.UUID,
         trend_id: uuid.UUID,
@@ -438,7 +451,7 @@ class TrendService:
         resolution: str | None = None,
         aspect_ratio: str | None = None,
         reference_inputs: list[dict[str, str]] | None = None,
-    ) -> tuple[Generation, dict[str, Any]]:
+    ) -> tuple[dict[str, Any], dict[str, Any], str]:
         item = await session.get(AdminTrend, trend_id)
         if item is None or not item.is_active:
             raise LookupError("Trend not found")
@@ -510,6 +523,55 @@ class TrendService:
             rendered_prompt = render_trend_prompt(recipe["prompt"], recipe["user_fields"], user_values)
         except TrendUserFieldsError as exc:
             raise TrendRecipeError(str(exc)) from exc
+        return recipe, parameters, rendered_prompt
+
+    @staticmethod
+    async def quote_run(
+        session: AsyncSession, *, user_id: uuid.UUID, trend_id: uuid.UUID,
+        reference_urls: list[str], video_reference_urls: list[str] | None = None,
+        user_values: dict[str, str] | None = None, resolution: str | None = None,
+        aspect_ratio: str | None = None, reference_inputs: list[dict[str, str]] | None = None,
+    ) -> dict[str, Any]:
+        recipe, parameters, prompt = await TrendService._prepare_run(
+            session, user_id=user_id, trend_id=trend_id, reference_urls=reference_urls,
+            video_reference_urls=video_reference_urls, user_values=user_values,
+            resolution=resolution, aspect_ratio=aspect_ratio, reference_inputs=reference_inputs,
+        )
+        if recipe["model_id"] != "happywan":
+            raise TrendRecipeError("Этот тренд не требует отдельного расчёта")
+        previous = session.info.get("current_user_id")
+        session.info["current_user_id"] = user_id
+        try:
+            with TemplateVideoService.authorized(session, recipe["template_video_url"]):
+                _, _, cost, seconds, unit = await GenerationService.prepare_request(
+                    session, model_id=recipe["model_id"], prompt=prompt, parameters=parameters,
+                )
+        finally:
+            if previous is None:
+                session.info.pop("current_user_id", None)
+            else:
+                session.info["current_user_id"] = previous
+        decision = await BillingAccessService.decision(session, user_id=user_id, retail_cost=cost)
+        return {"cost_rox": TrendService._amount(decision.effective_cost),
+                "retail_cost_rox": TrendService._amount(decision.retail_cost),
+                "admin_free": decision.admin_free, "billing_seconds": seconds,
+                "unit_price_rox": TrendService._amount(unit)}
+
+    @staticmethod
+    async def run(
+        session: AsyncSession, redis: Redis, *, user_id: uuid.UUID, trend_id: uuid.UUID,
+        reference_urls: list[str], video_reference_urls: list[str] | None = None,
+        user_values: dict[str, str] | None = None, resolution: str | None = None,
+        aspect_ratio: str | None = None, reference_inputs: list[dict[str, str]] | None = None,
+        quoted_cost_rox: Decimal | None = None,
+    ) -> tuple[Generation, dict[str, Any]]:
+        recipe, parameters, rendered_prompt = await TrendService._prepare_run(
+            session, user_id=user_id, trend_id=trend_id, reference_urls=reference_urls,
+            video_reference_urls=video_reference_urls, user_values=user_values,
+            resolution=resolution, aspect_ratio=aspect_ratio, reference_inputs=reference_inputs,
+        )
+        if recipe["model_id"] == "happywan" and quoted_cost_rox is None:
+            raise TrendRecipeError("Сначала рассчитайте и подтвердите стоимость HappyWan")
         with TemplateVideoService.authorized(session, recipe["template_video_url"]):
             generation = await GenerationService.create(
                 session,
@@ -520,6 +582,7 @@ class TrendService:
                 parameters=parameters,
                 billing_seconds=recipe["billing_seconds"],
                 action_type="trend",
+                **({"expected_cost_rox": quoted_cost_rox} if recipe["model_id"] == "happywan" else {}),
             )
         try:
             # Generation admission may have retained a stale trend in the identity
@@ -572,6 +635,8 @@ class TrendService:
             return NANO_BANANA_MAX_REFERENCES
         if spec.id == "kling-4.0":
             return KLING4_MAX_IMAGE_REFERENCES
+        if spec.id == "happywan":
+            return 16  # existing v1 trend form limit; direct creation supports 50
         return 8
 
     @staticmethod
@@ -630,6 +695,8 @@ class TrendService:
         if recipe.get("template_video_url"):
             return []
         model_id = str(recipe["model_id"])
+        if model_id == "happywan" and recipe.get("parameters", {}).get("scenario") == "edit":
+            return []
         spec = ModelCatalog.get(model_id)
         if "aspect_ratio" not in set(spec.known_fields):
             return []
@@ -759,6 +826,7 @@ class TrendService:
                     "cost_rox": TrendService._amount(cost),
                     "cost_rub": TrendService._amount(InternalCreditService.rubles_for(cost)),
                     "billing_seconds": seconds,
+                    **({"cost_is_estimate": True} if recipe["model_id"] == "happywan" and recipe["video_reference_count"] else {}),
                     "default": resolution == default,
                     **({"requires_no_image_references": True}
                        if recipe["media_type"] == "image" and resolution not in with_references else {}),

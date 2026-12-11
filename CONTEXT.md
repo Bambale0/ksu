@@ -1,3 +1,8 @@
+## Active HappyWan product completion (#705, 2026-12-11)
+
+- Baseline candidate 3e8195cd0c8a27e96da42f747810dec616b0b21c: all four Actions workflows succeeded. Current product catalog, quote/create, trusted reference metadata, admin pricing, trend recipes and frontend scenario payloads rechecked. Image-only batch jobs intentionally remain image-only; create_many already supports video quantity. Reference library limit 48 is below HappyWan's 50.
+- Implement a fail-closed product gate with explicit operator-owned three resolution tariffs, canonical ordered media, verified owner-scoped video duration and additive exact quote before debit. Use existing worker/outbox/finalizer, with no fallback or schema migration. Edit uses a single measured source video (multiple-edit-source output length not verified). Template estimates must not be used for paid admission. Keep public enablement off until account entitlement, pricing, real delivery and exact-head CI verified. Add regression tests for missing prices, forged duration, duplicate slots, edit and legacy model isolation; record CI and any blocked surface in execution ledger.
+
 ## Active Feature Execution — HappyWan product integration (#705, 2026-12-11)
 
 - Baseline main and last verified live Mini App `dde6fe959812fd409e632e436600145f870bcf6f`; candidate `7a886d7accbbac2d70c94fef3b52e81d176b6fa2`. Existing native HTTP adapter and contract tests do not connect HappyWan to the production generation worker or public catalog. Execution ledger: [HappyWan integration](docs/agents/EXECUTION/happywan-neironych-20261209.md).

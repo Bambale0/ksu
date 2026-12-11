@@ -296,7 +296,11 @@ export const api = {
     const web = isWebSessionAuthenticated() || Boolean(browserCredential && getInitDataFallback() === browserCredential);
     return request<TrendShare>(`/api/v1/trends/${encodeURIComponent(id)}/share${web ? "?web=true" : ""}`, { method: "POST" });
   },
-  runTrend: (id: string, referenceUrls: string[] = [], userValues: Record<string, string> = {}, options: { resolution?: string; aspectRatio?: string; videoReferenceUrls?: string[]; referenceInputs?: import("./types").TrendReferenceInput[] } = {}) => trackGenerationStart(request<{ id: string; task_id?: string; status: string; cost_rox?: string; result_url?: string | null }>(`/api/v1/trends/${encodeURIComponent(id)}/run`, {
+  quoteTrend: (id: string, body: Record<string, unknown>) => request<{ cost_rox: string; retail_cost_rox: string; admin_free: boolean }>(`/api/v1/trends/${encodeURIComponent(id)}/quote`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  }),
+  runTrend: (id: string, referenceUrls: string[] = [], userValues: Record<string, string> = {}, options: { resolution?: string; aspectRatio?: string; videoReferenceUrls?: string[]; referenceInputs?: import("./types").TrendReferenceInput[]; quotedCostRox?: string } = {}) => trackGenerationStart(request<{ id: string; task_id?: string; status: string; cost_rox?: string; result_url?: string | null }>(`/api/v1/trends/${encodeURIComponent(id)}/run`, {
     method: "POST",
     body: JSON.stringify({
       reference_urls: referenceUrls,
@@ -305,6 +309,7 @@ export const api = {
       ...(Object.keys(userValues).length ? { user_values: userValues } : {}),
       ...(options.resolution ? { resolution: options.resolution } : {}),
       ...(options.aspectRatio ? { aspect_ratio: options.aspectRatio } : {}),
+      ...(options.quotedCostRox !== undefined ? { quoted_cost_rox: options.quotedCostRox } : {}),
     }),
   })),
   promptTools: () => request<{ admin_free: boolean; items: PromptToolCatalogItem[] }>("/api/v1/prompt-tools"),

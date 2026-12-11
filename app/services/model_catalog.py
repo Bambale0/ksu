@@ -173,6 +173,11 @@ SPECS: tuple[ModelSpec, ...] = (
     ModelSpec("wan-2.7-video-edit", "Wan 2.7 · Video Edit", "wan", "wan/2-7-videoedit", "video", "video_edit", VIDEO_COMMON + ("video_url", "reference_image", "audio_setting"), ("prompt", "video_url"), "per_second", Decimal("14"), 1, 60, notes=("When provider duration is 0/auto, billing_seconds is required.",)),
     ModelSpec("wan-2.7-r2v", "Wan 2.7 · Reference to Video", "wan", "wan/2-7-r2v", "video", "reference_to_video", VIDEO_COMMON + ("reference_image", "reference_video", "first_frame", "reference_voice"), ("prompt", "duration"), "per_second", Decimal("15"), 1, 30),
 
+    # HappyWan: native Neironych only. No implicit retail price.
+    ModelSpec("happywan", "HappyWan", "happywan", "happywan", "video", "multimodal_video",
+              ("prompt", "scenario", "reference_image_urls", "reference_video_urls",
+               "reference_audio_urls", "resolution", "aspect_ratio", "duration", "generate_audio"),
+              ("prompt",), "per_second", Decimal("0"), 2, 45),
     # Seedance
     ModelSpec("seedance-1.5-pro", "Seedance 1.5 Pro", "seedance", "bytedance/seedance-1.5-pro", "video", "text_or_image_to_video", ("prompt", "input_urls", "aspect_ratio", "resolution", "duration", "fixed_lens", "generate_audio", "nsfw_checker"), ("prompt", "duration"), "per_second", Decimal("10"), 1, 30),
     ModelSpec("seedance-2.0", "Seedance 2.0", "seedance", "bytedance/seedance-2", "video", "multimodal_video", SEEDANCE_FIELDS, ("prompt", "duration"), "per_second", Decimal("40"), 4, 15),
@@ -241,6 +246,13 @@ class ModelCatalog:
 
     @staticmethod
     def _validate_model_rules(spec: ModelSpec, clean: dict[str, Any]) -> None:
+        if spec.id == "happywan":
+            from app.services.happywan_product import validated_parameters
+
+            normalized = validated_parameters(clean)
+            clean.clear()
+            clean.update(normalized)
+            return
         if spec.id in {"kling-4.0", "kling-4.0-keyframe"}:
             from app.services.kling4_contract import Kling4ContractError, normalize_kling4_input
 
@@ -427,6 +439,8 @@ class ModelCatalog:
                 raise InvalidModelParametersError(f"Missing required field: {field}")
         cls._validate_model_rules(spec, clean)
 
+        if model_id == "happywan" and clean.get("reference_video_urls"):
+            raise InvalidModelParametersError("HappyWan video references require a server-measured quote")
         unit_price = cls.unit_price(model_id)
         seconds: int | None = None
         if spec.price_mode == "per_second":

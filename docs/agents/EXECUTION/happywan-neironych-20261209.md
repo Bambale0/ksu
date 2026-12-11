@@ -23,3 +23,12 @@ Preparation refresh: candidate combines the original transport-only patch with e
 - Verified at `a316e54a809a69df2d24cae76169abebc6288d2d`: standalone Python on the test seam, without database/provider calls: four changed Python files compiled, nine isolated tests passed (including invalid-input subtests). The newly added repository pytest worker/replay and routing tests still require exact-head CI. No paid request, production database or deployment.
 - Main synchronization: the only merge conflict was concurrent top-of-file CONTEXT.md additions. Preserve both entries and all main changes; do not overwrite other PRs. 
 - Remaining acceptance: register gated model and UI schema, explicit operator-owned ROX rates, trusted ownership and server-measured duration throughout quote/create/batch/trends, inherited edit duration, repeat/history slot preservation, end-to-end wallet/outbox/media delivery tests, all required CI checks, authorized paid smoke and production SHA verification.
+
+
+## Product integration — 2026-12-11
+
+Added the gated HappyWan product to the existing model registry, routing, UI schema, wallet quote/create path, reuse actions, tariff publication and trends. The canonical contract preserves reference order; measured, owner-scoped video duration is priced together with output duration. Editing uses a single input video and inherits its length. Trend templates with user video references are estimates; launch requires an exact server quote. Existing v1 trend template limits remain (16 images/named slots), while direct creation supports 50 photos, 10 videos and 10 audio files.
+
+Verification: 147 tests passed; two Kling tests could not connect to the deliberately disconnected test database. TypeScript typecheck passed after fixes. Exact-head CI and authenticated provider smoke remain necessary.
+
+Release guard: HAPPYWAN_ENABLED defaults to false. Explicit positive retail rates for every resolution in the existing tariff registry and a Neironych API key are required. No fabricated production pricing or paid generation. Verify account entitlement, quote/debit/refund and delivery against the actual provider before public enablement.

@@ -50,6 +50,7 @@ class RunTrendRequest(BaseModel):
     user_values: dict[str, str] = Field(default_factory=dict, max_length=6)
     resolution: str | None = Field(default=None, max_length=32)
     aspect_ratio: str | None = Field(default=None, max_length=16)
+    quoted_cost_rox: Decimal | None = Field(default=None, ge=0, decimal_places=2)
 
 
 class TrendWorkflowRequest(BaseModel):
@@ -611,6 +612,22 @@ async def share_trend(
     }
 
 
+@router.post("/{trend_id}/quote")
+async def quote_trend_run(
+    trend_id: uuid.UUID, payload: RunTrendRequest, user: CurrentUserDep, session: SessionDep,
+) -> dict[str, Any]:
+    try:
+        return await TrendService.quote_run(
+            session, user_id=user.id, trend_id=trend_id,
+            reference_urls=payload.reference_urls, video_reference_urls=payload.video_reference_urls,
+            user_values=payload.user_values, resolution=payload.resolution, aspect_ratio=payload.aspect_ratio,
+            reference_inputs=[entry.model_dump() for entry in payload.reference_inputs] if payload.reference_inputs is not None else None,
+        )
+    except Exception as exc:
+        await session.rollback()
+        raise _domain_error(exc) from exc
+
+
 @router.post("/{trend_id}/run", status_code=status.HTTP_202_ACCEPTED)
 async def run_trend(
     trend_id: uuid.UUID,
@@ -631,6 +648,7 @@ async def run_trend(
             resolution=payload.resolution,
             aspect_ratio=payload.aspect_ratio,
             reference_inputs=[entry.model_dump() for entry in payload.reference_inputs] if payload.reference_inputs is not None else None,
+            quoted_cost_rox=payload.quoted_cost_rox,
         )
     except Exception as exc:
         await session.rollback()

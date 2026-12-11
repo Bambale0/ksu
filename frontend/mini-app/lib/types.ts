@@ -297,6 +297,7 @@ export type TrendWorkflowQuote = {
 };
 
 export type TrendQualityOption = {
+  cost_is_estimate?: boolean;
   value: string;
   label?: string;
   cost_rox?: string;
@@ -323,6 +324,7 @@ export type TrendReferenceSchema = { mode: "strict" | "range"; slots: TrendRefer
 export type TrendReferenceInput = { slot_id: string; kind: "image" | "video"; url: string };
 
 export type TrendItem = {
+  cost_is_estimate?: boolean;
   reference_schema?: TrendReferenceSchema;
   id: string;
   title: string;

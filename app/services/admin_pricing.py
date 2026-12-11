@@ -387,6 +387,11 @@ class AdminPricingService:
             }
             for item in ModelCatalog.list()
         ]
+        if not any(item["id"] == "happywan" for item in items):
+            happywan = ModelCatalog.get("happywan")
+            items.append({"id": happywan.id, "title": happywan.title,
+                          "media_type": happywan.media_type, "price_mode": happywan.price_mode,
+                          "price_rox": str(ModelCatalog.unit_price(happywan.id))})
         items.append(
             {
                 "id": MUSIC_MODEL_ID,

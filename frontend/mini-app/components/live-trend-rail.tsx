@@ -77,6 +77,7 @@ async function deleteTrend(id: string): Promise<void> {
 }
 
 function price(trend: TrendItem): string {
+  if (trend.cost_is_estimate && !trend.admin_free) return "По длительности видео";
   if (trend.admin_free || trend.cost_rox === "0.00" || trend.cost_rox === "0") return "Бесплатно";
   if (!trend.cost_rox) return "—";
   const value = Number(trend.cost_rox);

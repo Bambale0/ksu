@@ -65,10 +65,15 @@ ACTIVE_NEW_WORK_MODEL_IDS = (
 
 
 def is_trending_public_model(model_id: str) -> bool:
+    if model_id == "happywan":
+        from app.services.happywan_product import available
+        return available()
     return str(model_id) in TRENDING_PUBLIC_MODEL_IDS
 
 
 def is_active_new_work_model(model_id: str) -> bool:
+    if model_id == "happywan":
+        return is_trending_public_model(model_id)
     return str(model_id) in ACTIVE_NEW_WORK_MODEL_IDS
 
 
@@ -104,7 +109,9 @@ def install_trending_model_catalog() -> None:
     @classmethod
     def list_trending(cls) -> list[dict[str, Any]]:  # noqa: ARG001
         models: list[dict[str, Any]] = []
-        for model_id in TRENDING_PUBLIC_MODEL_ORDER:
+        from app.services.happywan_product import available
+        order = (*TRENDING_PUBLIC_MODEL_ORDER, "happywan") if available() else TRENDING_PUBLIC_MODEL_ORDER
+        for model_id in order:
             try:
                 spec = catalog.ModelCatalog.get(model_id)
             except catalog.UnknownModelError:
@@ -122,7 +129,7 @@ def install_trending_model_catalog() -> None:
         *,
         billing_seconds: int | None = None,
     ):
-        if model_id not in ACTIVE_NEW_WORK_MODEL_IDS:
+        if not is_active_new_work_model(model_id):
             raise catalog.UnknownModelError(f"Inactive generation model: {model_id}")
         _validate_active_wan_request(model_id, parameters)
         return original_prepare(

@@ -18,7 +18,7 @@ _CONTROLS = {
     "model", "scenario", "prompt", "resolution", "duration", "aspect_ratio",
     "generate_audio", "n",
 } | {key for local, wire, _ in _REFERENCES.values() for key in (local, wire)}
-_TOKEN = re.compile(r"(?<![\w@])(?:@(Image|Video|Audio) ?|(Image|Video|Audio))([0-9]+)(?!\w)")
+_TOKEN = re.compile(r"(?<![\w@])@?(Image|Video|Audio)[ _]?([0-9]+)(?!\w)", re.I)
 
 
 def _reference_url(item: Any) -> str:
@@ -64,8 +64,8 @@ def build_happywan_payload(recipe: dict[str, Any]) -> dict[str, Any]:
             payload[wire] = [{"url": _reference_url(item)} for item in refs]
 
     def normalize_token(match: re.Match[str]) -> str:
-        kind = match[1] or match[2]
-        digits = match[3]
+        kind = match[1].title()
+        digits = match[2]
         if len(digits) > 2 or not 1 <= int(digits) <= counts[kind]:
             raise ValueError(f"HappyWan prompt refers to a missing {kind.lower()} slot")
         return f"@{kind} {int(digits)}"
@@ -151,3 +151,14 @@ def calculate_happywan_charge(
     if cost <= 0:
         raise ValueError("HappyWan charge must be positive")
     return seconds, cost
+
+
+def happywan_reference_requirements(prompt: str) -> dict[str, int]:
+    counts = {"image": 0, "video": 0, "audio": 0}
+    for match in _TOKEN.finditer(prompt):
+        key = match[1].lower()
+        digits = match[2]
+        if len(digits) > 2:
+            raise ValueError("Некорректный номер референса HappyWan")
+        counts[key] = max(counts[key], int(digits))
+    return counts

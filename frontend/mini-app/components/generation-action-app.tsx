@@ -123,6 +123,7 @@ function resultMediaType(context: ActionContext): string {
 function sourceScenario(schema: UiSchema | undefined, action: string, values: Record<string, unknown>): string | null {
   const items = schema?.scenario?.items || [];
   if (!items.length) return null;
+  if (values.scenario === "edit" && items.some(item => item.id === "edit")) return "edit";
   if (SOURCE_ACTIONS.has(action)) {
     const withReference = items.find((item) => (item.visible_fields || []).some((name) => REFERENCE_FIELDS.has(name)));
     if (withReference) return withReference.id;
@@ -283,7 +284,7 @@ function GenerationActionApp({ generationId, action, actionContextId }: { genera
     setQuote(null);
     const timer = window.setTimeout(() => {
       let serialized: Record<string, unknown>;
-      try { serialized = serializeParameters(fields, parameters); }
+      try { serialized = serializeParameters(fields, parameters); if (model.id === "happywan" && typeof serialized.duration === "string" && /^\d+$/.test(serialized.duration)) serialized.duration = Number(serialized.duration); }
       catch (reason) { setQuote(null); setQuoteError(reason instanceof Error ? reason.message : "Проверьте параметры"); return; }
       void request<Quote>("/api/v1/generations/quote", {
         method: "POST",
@@ -340,6 +341,7 @@ function GenerationActionApp({ generationId, action, actionContextId }: { genera
     setError("");
     try {
       const serialized = serializeParameters(fields, parameters);
+      if (model.id === "happywan" && typeof serialized.duration === "string" && /^\d+$/.test(serialized.duration)) serialized.duration = Number(serialized.duration);
       const result = await request<{ id: string; status: string }>(`/api/v1/generations/${encodeURIComponent(context.generation.id)}/actions/${encodeURIComponent(actionId)}`, {
         method: "POST",
         body: JSON.stringify({
