@@ -19,6 +19,7 @@ DEFAULT_GENERATION_PRICING_JSON = (
     '"seedream-5-pro-i2i":{"flat":25,"by_quality":{"basic":25,"high":30}},'
     '"seedance-2.0":{"per_second":40,"by_resolution":{"480p":20,"720p":40,"1080p":95}},'
     '"seedance-2.5":{"per_second":60,"by_resolution":{"480p":30,"720p":60,"1080p":130}},'
+    '"happywan":{"per_second":25,"by_resolution":{"480p":10,"720p":25,"1080p":45}},'
     '"kling-2.5-turbo-pro-t2v":{"per_second":8},'
     '"kling-2.5-turbo-pro-i2v":{"per_second":8},'
     '"kling-avatar-standard":{"per_second":100},'

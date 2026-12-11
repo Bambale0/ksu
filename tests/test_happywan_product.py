@@ -160,3 +160,30 @@ async def test_happywan_owner_quote_debit_and_idempotent_refund(enabled):
         await session.refresh(outbox)
         assert wallet.balance == Decimal("200.00")
         assert outbox.status == "failed"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("resolution,rate", [("480p", 10), ("720p", 25), ("1080p", 45)])
+async def test_approved_happywan_retail_rates(monkeypatch, enabled, resolution, rate):
+    from app.core.config import DEFAULT_GENERATION_PRICING_JSON, _generation_pricing_with_defaults
+    from app.services.admin_pricing import _activate_runtime_tariff, validate_tariff_payload
+
+    monkeypatch.setattr(settings, "generation_pricing_json", _generation_pricing_with_defaults("{}"))
+    assert product.retail_rates()[resolution] == Decimal(rate)
+    import json
+    tariff = json.loads(DEFAULT_GENERATION_PRICING_JSON)["happywan"]
+    assert tariff["per_second"] == 25
+    validate_tariff_payload({"generation_pricing": {"happywan": tariff}})
+    session = SimpleNamespace(info={"current_user_id": uuid4()},
+        scalar=AsyncMock(return_value=SimpleNamespace(duration_ms=8250, probe_status="ready", kind="video", video_codec="h264")))
+    _, _, cost, _, unit = await GenerationService.prepare_request(
+        session, model_id="happywan", prompt="Video1",
+        parameters={"duration": 5, "resolution": resolution, "reference_video_urls": [VIDEO]},
+    )
+    assert unit == Decimal(rate)
+    assert cost == (Decimal("13.25") * rate).quantize(Decimal("0.01"))
+    # Published admin tariff takes precedence over defaults.
+    monkeypatch.setattr(settings, "music_generation_price_rox", settings.music_generation_price_rox)
+    _activate_runtime_tariff({"generation_pricing": {"happywan": {
+        "per_second": 26, "by_resolution": {"480p": 11, "720p": 26, "1080p": 46}}}})
+    assert product.retail_rates()[resolution] == Decimal(rate + 1)
