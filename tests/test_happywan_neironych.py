@@ -196,3 +196,41 @@ def test_product_recipe_rejects_ambiguous_reference_aliases_and_preserves_input(
         prepare_happywan_product_recipe(
             {"prompt": "a", "reference_video_urls": [None]}, resolve_url=lambda url: url
         )
+
+
+def test_happywan_route_is_neironych_only():
+    from app.services.generation_provider_routing import route_for_model, route_options
+
+    assert route_for_model("happywan") == ("neironych",)
+    assert route_options()["happywan"] == [["neironych"]]
+
+
+def test_happywan_additive_billing_uses_measured_milliseconds():
+    from decimal import Decimal
+
+    from app.services.happywan_contract import calculate_happywan_charge
+
+    seconds, cost = calculate_happywan_charge(
+        output_duration_ms=5000, reference_video_durations_ms=[8000, 250],
+        unit_price_rox=Decimal("3.50"),
+    )
+    assert seconds == Decimal("13.25")
+    assert cost == Decimal("46.38")
+
+
+@pytest.mark.parametrize("duration, refs, price", [
+    (0, [], "1"), (True, [], "1"), (5000, [0], "1"),
+    (5000, [None], "1"), (5000, [True], "1"),
+    (5000, [1000] * 11, "1"), (5000, [], "NaN"),
+    (5000, [], "Infinity"), (5000, [], "0"), (5000, [], "-1"),
+])
+def test_happywan_billing_rejects_untrusted_or_invalid_values(duration, refs, price):
+    from decimal import Decimal
+
+    from app.services.happywan_contract import calculate_happywan_charge
+
+    with pytest.raises(ValueError):
+        calculate_happywan_charge(
+            output_duration_ms=duration, reference_video_durations_ms=refs,
+            unit_price_rox=Decimal(price),
+        )
