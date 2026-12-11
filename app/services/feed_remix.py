@@ -19,6 +19,10 @@ from app.services.aspect_ratio_policy import (
 from app.services.billing_access import BillingAccessService
 from app.services.feed import FeedError, FeedService
 from app.services.generations import GenerationService
+from app.services.happywan_product import (
+    REFERENCE_FIELDS as HAPPYWAN_REFERENCE_FIELDS,
+    canonical_parameters as canonical_happywan_parameters,
+)
 from app.services.image_resolution_policy import image_resolution_options
 from app.services.model_ui_contract import MODEL_DEFAULTS
 from app.services.feed_seedance_replay import (
@@ -51,6 +55,10 @@ REFERENCE_FIELDS = frozenset(REFERENCE_PARAMETER_FIELDS) | AUDIO_REFERENCE_FIELD
 )
 
 
+LEGACY_MAX_FEED_REFERENCES = 48
+HAPPYWAN_MAX_FEED_REFERENCES = 50 + 10 + 10
+
+
 class FeedRemixReferenceError(FeedError):
     pass
 
@@ -80,17 +88,33 @@ class FeedRemixService:
         return requested_model_id, effective_model_id
 
     @staticmethod
+    def _happywan_source_parameters(source: Generation) -> dict[str, Any]:
+        try:
+            return canonical_happywan_parameters(dict(source.parameters or {}), input_url=source.input_url)
+        except ValueError as exc:
+            raise FeedRemixReferenceError("Рецепт HappyWan недоступен для повтора") from exc
+
+    @staticmethod
     def _reusable_parameters(source: Generation, effective_model_id: str) -> dict[str, Any]:
         spec = ModelCatalog.get(effective_model_id)
         allowed = set(spec.known_fields)
-        return sanitize_aspect_ratio_parameters({
+        private_fields = REFERENCE_FIELDS
+        if effective_model_id == "happywan":
+            private_fields = private_fields | {
+                alias for aliases in HAPPYWAN_REFERENCE_FIELDS.values() for alias in aliases
+            }
+        result = sanitize_aspect_ratio_parameters({
             key: value
             for key, value in dict(source.parameters or {}).items()
             if not key.startswith("_")
             and key != "prompt"
             and key in allowed
-            and key not in REFERENCE_FIELDS
+            and key not in private_fields
         })
+        if effective_model_id == "happywan" and result.get("scenario") == "edit":
+            result.pop("duration", None)
+            result.pop("aspect_ratio", None)
+        return result
 
     @staticmethod
     def _aspect_ratio_options(model_id: str, *, has_image_references: bool) -> list[str]:
@@ -120,6 +144,11 @@ class FeedRemixService:
 
             slots = kling4_reference_slots(dict(source.parameters or {}))
             return {**{f"{kind}_count": sum(slot_kind == kind for slot_kind, _ in slots) for kind in ("image", "video", "audio")}, "required": bool(slots)}
+        if effective_model_id == "happywan":
+            # HappyWan prompt indexes refer to ordered slots, even for duplicate URLs.
+            recipe = cls._happywan_source_parameters(source)
+            counts = {f"{kind}_count": len(recipe.get(fields[0], [])) for kind, fields in HAPPYWAN_REFERENCE_FIELDS.items()}
+            return {**counts, "required": any(counts.values())}
         context = ReferenceResolver.generation_context(source)
         if effective_model_id == SEEDANCE_AUTHOR_REPLAY_MODEL_ID:
             return seedance_identity_requirements(
@@ -200,6 +229,8 @@ class FeedRemixService:
         ratio_options = cls._aspect_ratio_options(
             effective_model_id, has_image_references=bool(source_context.reference_images),
         )
+        if effective_model_id == "happywan" and settings.get("scenario") == "edit":
+            ratio_options = []
         resolution_options = image_resolution_options(
             effective_model_id, has_image_references=bool(requirements["image_count"]),
         )
@@ -227,7 +258,7 @@ class FeedRemixService:
             "resolution_options": resolution_options,
             "resolution_options_with_references": reference_resolution_options,
             "default_resolution": default_resolution if default_resolution in resolution_options else (resolution_options[0] if resolution_options else None),
-            "billing_seconds": (source.parameters or {}).get("_billing_seconds"),
+            "billing_seconds": None if effective_model_id == "happywan" else (source.parameters or {}).get("_billing_seconds"),
             "reference_requirements": requirements,
             "source_has_video_reference": source_has_video_reference,
             "preview_url": card.get("preview_url") or card.get("result_url"),
@@ -241,6 +272,7 @@ class FeedRemixService:
         *,
         user_id: uuid.UUID,
         reference_ids: list[uuid.UUID],
+        preserve_slots: bool = False,
     ) -> dict[str, list[str]]:
         try:
             rows = await ReferenceService.resolve_owned(
@@ -251,6 +283,9 @@ class FeedRemixService:
         except LookupError as exc:
             raise FeedRemixReferenceError("One or more references are unavailable") from exc
 
+        if preserve_slots:
+            entries = dict(zip(dict.fromkeys(reference_ids), rows, strict=True))
+            rows = [entries[reference_id] for reference_id in reference_ids]
         by_kind: dict[str, list[str]] = {"image": [], "video": [], "audio": []}
         for row in rows:
             if row.kind in by_kind:
@@ -356,11 +391,17 @@ class FeedRemixService:
         cls._assert_root_source(source)
         requested_model_id, effective_model_id = cls._source_model_ids(source)
         requirements = cls._reference_requirements(source, effective_model_id)
-        references = await cls._owned_reference_urls(
-            session,
-            user_id=remix_author_id,
-            reference_ids=reference_ids,
-        )
+        is_happywan = effective_model_id == "happywan"
+        if not is_happywan and len(reference_ids) > LEGACY_MAX_FEED_REFERENCES:
+            raise FeedRemixReferenceError("Слишком много референсов")
+        if is_happywan:
+            references = await cls._owned_reference_urls(
+                session, user_id=remix_author_id, reference_ids=reference_ids, preserve_slots=True,
+            )
+        else:
+            references = await cls._owned_reference_urls(
+                session, user_id=remix_author_id, reference_ids=reference_ids,
+            )
         cls._assert_reference_requirements(requirements, references)
 
         source_context = ReferenceResolver.generation_context(source)
@@ -384,6 +425,8 @@ class FeedRemixService:
         ratio_options = cls._aspect_ratio_options(
             effective_model_id, has_image_references=bool(references.get("image")),
         )
+        if is_happywan and base.get("scenario") == "edit":
+            ratio_options = []
         if aspect_ratio is not None:
             if aspect_ratio not in ratio_options:
                 raise FeedRemixReferenceError("Выберите доступный формат для этого режима повтора")
@@ -416,7 +459,7 @@ class FeedRemixService:
                 raise FeedRemixReferenceError(str(exc)) from exc
         else:
             parameters = cls._parameters_with_owned_references(base, references)
-        billing_seconds = (source.parameters or {}).get("_billing_seconds")
+        billing_seconds = None if is_happywan else (source.parameters or {}).get("_billing_seconds")
         return source, requested_model_id, prompt, parameters, billing_seconds
 
     @classmethod

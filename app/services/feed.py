@@ -967,6 +967,8 @@ class FeedService:
         model_id = str((source.parameters or {}).get("_model_id") or "")
         if not model_id:
             raise FeedError("Source model is not reusable")
+        if model_id == "happywan":
+            raise FeedError("Откройте редактор повтора и добавьте свои референсы")
         try:
             spec = ModelCatalog.get(model_id)
         except UnknownModelError as exc:
