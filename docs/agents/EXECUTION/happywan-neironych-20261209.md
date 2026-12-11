@@ -32,3 +32,5 @@ Added the gated HappyWan product to the existing model registry, routing, UI sch
 Verification: 147 tests passed; two Kling tests could not connect to the deliberately disconnected test database. TypeScript typecheck passed after fixes. Exact-head CI and authenticated provider smoke remain necessary.
 
 Release guard: HAPPYWAN_ENABLED defaults to false. Explicit positive retail rates for every resolution in the existing tariff registry and a Neironych API key are required. No fabricated production pricing or paid generation. Verify account entitlement, quote/debit/refund and delivery against the actual provider before public enablement.
+
+Follow-up verification: isolated PostgreSQL 16 and Redis initialized on temporary loopback ports; Alembic upgrade head succeeded; 143 selected tests passed, including actual owner isolation, measured quote, stale quote rejection, wallet debit, Neironych-only route, durable outbox and idempotent refund. Temporary services stopped. No production DB or provider calls.

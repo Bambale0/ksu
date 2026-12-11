@@ -106,3 +106,57 @@ async def test_happywan_edit_template_price_is_unknown_until_upload(enabled):
         future_reference_fields=("reference_video_urls",),
     )
     assert cost == Decimal("0") and seconds is None
+
+
+@pytest.mark.asyncio
+async def test_happywan_owner_quote_debit_and_idempotent_refund(enabled):
+    from sqlalchemy import select
+    from app.db.models import User, Wallet
+    from app.db.reference_models import UserReference
+    from app.db.reliability_models import GenerationOutbox
+    from app.db.session import SessionFactory
+    from app.services.generation_provider import GenerationProviderService
+    from app.services.wallet import WalletService
+
+    class TestRedis:
+        async def eval(self, *_args, **_kwargs):
+            return [1, 60]
+
+    async with SessionFactory() as session:
+        owner = User(telegram_id=10**12 + uuid4().int % 10**12, first_name="HappyWan test")
+        stranger = User(telegram_id=2*10**12 + uuid4().int % 10**12, first_name="Other test")
+        session.add_all([owner, stranger])
+        await session.flush()
+        for user in (owner, stranger):
+            await WalletService.ensure_wallet(session, user.id)
+            await WalletService.credit(session, user_id=user.id, amount=Decimal("200"),
+                kind="test_credit", idempotency_key=f"happywan-test:{user.id}")
+        url = f"https://example.invalid/{uuid4()}.mp4"
+        session.add(UserReference(user_id=owner.id, kind="video", status="ready",
+            source_url=url, duration_ms=8250, video_codec="h264", probe_status="ready"))
+        await session.commit()
+        params = {"duration": 5, "reference_video_urls": [url]}
+        with pytest.raises(ValueError, match="видео"):
+            await GenerationService.create(session, TestRedis(), user_id=stranger.id,
+                model_id="happywan", prompt="Video1", parameters=params, wake=False)
+        with pytest.raises(ValueError, match="Quote is no longer valid"):
+            await GenerationService.create(session, TestRedis(), user_id=owner.id,
+                model_id="happywan", prompt="Video1", parameters=params,
+                expected_cost_rox=Decimal("1"), wake=False)
+        generation = await GenerationService.create(session, TestRedis(), user_id=owner.id,
+            model_id="happywan", prompt="Video1", parameters=params,
+            expected_cost_rox=Decimal("92.75"), wake=False)
+        assert generation.provider == "neironych"
+        assert generation.parameters["_provider_route"] == ["neironych"]
+        assert generation.cost_rox == Decimal("92.75")
+        wallet = await session.get(Wallet, owner.id)
+        assert wallet.balance == Decimal("107.25")
+        outbox = await session.scalar(select(GenerationOutbox).where(
+            GenerationOutbox.generation_id == generation.id))
+        assert outbox.status == "pending"
+        await GenerationProviderService.fail_and_refund(session, generation.id, "test failure")
+        await GenerationProviderService.fail_and_refund(session, generation.id, "duplicate failure")
+        await session.refresh(wallet)
+        await session.refresh(outbox)
+        assert wallet.balance == Decimal("200.00")
+        assert outbox.status == "failed"
