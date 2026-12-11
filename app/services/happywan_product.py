@@ -39,7 +39,9 @@ def retail_rates() -> dict[str, Decimal]:
 
 
 def available() -> bool:
-    if not settings.happywan_enabled or not settings.neironych_api_key:
+    override = settings.happywan_enabled
+    enabled = settings.is_production if override is None else override
+    if not enabled or not settings.neironych_api_key:
         return False
     try:
         retail_rates()

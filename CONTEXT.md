@@ -1,5 +1,9 @@
 ## Active HappyWan product completion (#705, 2026-12-11)
 
+## HappyWan production activation (2026-12-11)
+
+Igor approved opening HappyWan to ROXY users. The deployed baseline `e04e876` already validated backend and UI, carries the Neironych-only route, and has the configured production key and 10/25/45 ROX per billed second. Activate on production if the flag is unset; preserve explicit `HAPPYWAN_ENABLED=false` for rollback and keep non-production off by default. Existing key/tariff checks remain mandatory. No schema, provider, pricing, or secret changes. Verify exact protected deploy, effective catalog/tariffs, and read-only quote; the earlier 480p provider smoke is not proof of ROXY wallet-to-delivery.
+
 - Baseline candidate 3e8195cd0c8a27e96da42f747810dec616b0b21c: all four Actions workflows succeeded. Current product catalog, quote/create, trusted reference metadata, admin pricing, trend recipes and frontend scenario payloads rechecked. Image-only batch jobs intentionally remain image-only; create_many already supports video quantity. Reference library limit 48 is below HappyWan's 50.
 - Implement a fail-closed product gate with explicit operator-owned three resolution tariffs, canonical ordered media, verified owner-scoped video duration and additive exact quote before debit. Use existing worker/outbox/finalizer, with no fallback or schema migration. Edit uses a single measured source video (multiple-edit-source output length not verified). Template estimates must not be used for paid admission. Keep public enablement off until account entitlement, pricing, real delivery and exact-head CI verified. Add regression tests for missing prices, forged duration, duplicate slots, edit and legacy model isolation; record CI and any blocked surface in execution ledger.
 

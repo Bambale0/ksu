@@ -23,6 +23,26 @@ def enabled(monkeypatch):
     monkeypatch.setattr(settings, "generation_pricing_json", json.dumps(RATES))
 
 
+@pytest.mark.parametrize(
+    ("environment", "override", "key", "expected"),
+    [
+        ("production", None, "test-placeholder", True),
+        ("production", False, "test-placeholder", False),
+        ("production", None, "", False),
+        ("development", None, "test-placeholder", False),
+        ("development", True, "test-placeholder", True),
+    ],
+)
+def test_happywan_rollout_defaults_only_to_production(
+    monkeypatch, enabled, environment, override, key, expected,
+):
+    monkeypatch.setattr(settings, "app_env", environment)
+    monkeypatch.setattr(settings, "happywan_enabled", override)
+    monkeypatch.setattr(settings, "neironych_api_key", key)
+    assert product.available() is expected
+    assert ("happywan" in {model["id"] for model in ModelCatalog.list()}) is expected
+
+
 def test_catalog_is_gated_and_has_all_resolution_prices(monkeypatch, enabled):
     assert "happywan" in {m["id"] for m in ModelCatalog.list()}
     schema = build_public_model_ui_schema(ModelCatalog.get("happywan").public_dict())
