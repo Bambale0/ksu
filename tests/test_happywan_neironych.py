@@ -124,3 +124,75 @@ async def test_native_video_client_submits_and_checks_the_same_happywan_task():
     assert status == "done"
     assert reply["usage"]["billed_seconds"] == "46.25"
     assert calls == [("POST", "/v1/videos/generations"), ("GET", "/v1/videos/hw-1")]
+
+
+@pytest.mark.asyncio
+async def test_roxy_worker_freezes_canonical_happywan_references_without_reordering(monkeypatch):
+    import uuid
+    from decimal import Decimal
+    from unittest.mock import AsyncMock
+
+    from app.core.config import settings
+    from app.db.models import Generation
+    from app.providers.neironych_submission import SNAPSHOT_KEY, saved_body
+    from app.services.neironych_generation_provider import NeironychGenerationProviderService
+
+    local_photo = "/synthetic/photo.jpg"
+    monkeypatch.setattr(
+        NeironychGenerationProviderService, "_public_reference_url",
+        staticmethod(lambda url: PHOTO if url == local_photo else url),
+    )
+    gen = Generation(
+        id=uuid.uuid4(), user_id=uuid.uuid4(), kind="multimodal_video",
+        prompt="Image2 follows Video1 with Audio1", cost_rox=Decimal("1"),
+        provider="neironych", status="queued",
+        parameters={
+            "_model_id": "happywan",
+            "_provider_route": ["neironych"],
+            "_provider_route_index": 0,
+            "prompt": "Image2 follows Video1 with Audio1",
+            "reference_image_urls": [local_photo, local_photo],
+            "reference_video_urls": [VIDEO],
+            "reference_audio_urls": [AUDIO],
+            "duration": 5,
+            "resolution": "720p",
+            "aspect_ratio": "9:16",
+            "generate_audio": False,
+        },
+    )
+    service = NeironychGenerationProviderService
+    assert service.handles(gen)
+    assert "happywan" in service.VIDEO_MODEL_IDS
+    session = AsyncMock()
+    await service._freeze_new_submission(session, gen)
+    snapshot = gen.parameters[SNAPSHOT_KEY]
+    key = f"generation:{gen.id}:provider:0"
+    body = saved_body(snapshot, model="happywan", key=key, base_url=settings.neironych_api_base_url)
+    wire = json.loads(body)
+    assert snapshot["endpoint"] == "/v1/videos/generations"
+    assert wire["reference_images"] == [{"url": PHOTO}, {"url": PHOTO}]
+    assert wire["reference_videos"] == [{"url": VIDEO}]
+    assert wire["reference_audios"] == [{"url": AUDIO}]
+    assert wire["prompt"] == "@Image 2 follows @Video 1 with @Audio 1"
+    assert wire["generate_audio"] is False
+    assert gen.parameters["reference_image_urls"] == [local_photo, local_photo]
+    gen.parameters = {**gen.parameters, "prompt": "new prompt"}
+    await service._freeze_new_submission(session, gen)
+    assert gen.parameters[SNAPSHOT_KEY]["body_json"] == body
+
+
+def test_product_recipe_rejects_ambiguous_reference_aliases_and_preserves_input():
+    from app.services.happywan_contract import prepare_happywan_product_recipe
+
+    source = {"prompt": "Image2", "reference_image_urls": [PHOTO, PHOTO]}
+    prepared = prepare_happywan_product_recipe(source, resolve_url=lambda url: url)
+    assert prepared["image_urls"] == [PHOTO, PHOTO]
+    assert source["reference_image_urls"] == [PHOTO, PHOTO]
+    with pytest.raises(ValueError):
+        prepare_happywan_product_recipe(
+            {**source, "image_urls": [PHOTO]}, resolve_url=lambda url: url
+        )
+    with pytest.raises(ValueError):
+        prepare_happywan_product_recipe(
+            {"prompt": "a", "reference_video_urls": [None]}, resolve_url=lambda url: url
+        )
