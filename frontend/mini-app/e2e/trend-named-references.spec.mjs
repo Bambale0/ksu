@@ -97,3 +97,98 @@ test('optional named WAN image removes 4K and submits an eligible resolution', a
   expect(state.runs[0].reference_inputs).toEqual([{ slot_id: 'image_1', kind: 'image', url: 'https://cdn.example/ref-2.png' }]);
   expect(state.errors).toEqual([]);
 });
+
+
+test('license plate fields select the correct keyboard and send uppercase letters and digits', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const labels = ['Первая буква номера', 'Три цифры номера', 'Последние две буквы номера', 'Код региона'];
+  const state = await setup(page, null, {
+    reference_requirements: { image: { min: 0, max: 0 } },
+    user_fields: labels.map((label, index) => ({ key: label, label, type: index % 2 ? 'number' : 'text', required: true })),
+  });
+  await page.goto(`/mini-app/trend/?id=${ID}`);
+  const run = page.getByRole('button', { name: 'Сгенерировать · 25 ROX' });
+  await expect(run).toBeDisabled();
+  const inputs = labels.map(label => page.getByLabel(label, { exact: false }));
+  for (const [index, input] of inputs.entries()) {
+    await expect(input).toHaveAttribute('inputmode', index % 2 ? 'numeric' : 'text');
+  }
+  await inputs[0].fill('а');
+  await inputs[1].fill('0a07');
+  await inputs[2].fill('bк');
+  await inputs[3].fill('0-77');
+  for (const [index, expected] of ['А', '007', 'BК', '077'].entries()) {
+    await expect(inputs[index]).toHaveValue(expected);
+  }
+  await expect(run).toBeEnabled();
+  await run.click();
+  await expect.poll(() => state.runs.length).toBe(1);
+  expect(state.runs[0].user_values).toEqual(Object.fromEntries(labels.map((label, i) => [label, ['А', '007', 'BК', '077'][i]])));
+  expect(state.errors).toEqual([]);
+});
+
+
+test('personalized plate inputs stay readable, tappable and contained on compact phones', async ({ page }) => {
+  const labels = ['Первая буква номера', 'Три цифры номера', 'Последние две буквы номера', 'Код региона'];
+  await page.setViewportSize({ width: 320, height: 568 });
+  await setup(page, null, {
+    reference_requirements: { image: { min: 0, max: 0 } },
+    user_fields: labels.map((label, index) => ({ key: label, label, type: index % 2 ? 'number' : 'text', required: true })),
+  });
+  await page.goto(`/mini-app/trend/?id=${ID}`);
+  const section = page.getByRole('region', { name: 'Персонализируйте шаблон' });
+  await expect(section).toBeVisible();
+  for (const width of [320, 393, 834]) {
+    await page.setViewportSize({ width, height: 852 });
+    await expect.poll(() => section.evaluate(el => {
+      const area = el.getBoundingClientRect();
+      return area.width > 0 && area.x >= 0 && area.right <= window.innerWidth + 1
+        && document.documentElement.scrollWidth <= window.innerWidth + 1
+        && [...el.querySelectorAll('input')].every(input => {
+          const rect = input.getBoundingClientRect(), style = getComputedStyle(input);
+          return rect.width >= 90 && rect.height >= 44 && parseFloat(style.fontSize) >= 16
+            && rect.x >= area.x && rect.right <= area.right + 1;
+        });
+    })).toBe(true);
+    for (const [index, label] of labels.entries()) {
+      const input = section.getByRole('textbox', { name: label, exact: true });
+      await expect(input).toHaveAttribute('aria-required', 'true');
+      await expect(input).toHaveAttribute('inputmode', index % 2 ? 'numeric' : 'text');
+    }
+  }
+  await page.setViewportSize({ width: 393, height: 852 });
+  await expect.poll(() => section.evaluate(el => {
+    const rects = [...el.querySelectorAll('input')].map(input => input.getBoundingClientRect());
+    return rects[0].x < rects[1].x && Math.abs(rects[0].y - rects[1].y) <= 1
+      && rects[2].x < rects[3].x && Math.abs(rects[2].y - rects[3].y) <= 1
+      && rects[2].y > rects[0].bottom;
+  })).toBe(true);
+  await section.screenshot({ path: 'test-results/personalized-plate-layout-mobile.png' });
+});
+
+test('personalized generic labels, suffixes and validation are associated with their inputs', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const label = 'Очень длинное название пользовательского параметра';
+  await setup(page, null, {
+    reference_requirements: { image: { min: 0, max: 0 } },
+    user_fields: [{ key: 'amount', label, type: 'number', required: true, suffix: 'сантиметров' }],
+  });
+  await page.goto(`/mini-app/trend/?id=${ID}`);
+  const section = page.getByRole('region', { name: 'Персонализируйте шаблон' });
+  const input = section.getByRole('textbox', { name: label, exact: true });
+  await expect(input).toHaveAccessibleDescription('сантиметров');
+  await input.fill('-');
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(input).toHaveAccessibleDescription(/сантиметров.*Проверьте значение поля/);
+  await expect(page.getByRole('button', { name: 'Сгенерировать · 25 ROX' })).toBeDisabled();
+  await input.fill('170');
+  await expect(input).toHaveAttribute('aria-invalid', 'false');
+  await expect(page.getByRole('button', { name: 'Сгенерировать · 25 ROX' })).toBeEnabled();
+  await expect.poll(() => section.evaluate(el => {
+    const area = el.getBoundingClientRect();
+    return [...el.querySelectorAll('input, label, small, span')].every(node => {
+      const r = node.getBoundingClientRect();
+      return r.left >= area.left - 1 && r.right <= area.right + 1;
+    });
+  })).toBe(true);
+});

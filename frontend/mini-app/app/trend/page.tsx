@@ -11,6 +11,7 @@ import { namedReferencesReady, referenceInputs } from "@/lib/trend-references";
 import { api } from "@/lib/api";
 import { copyToClipboard, haptic, notify, openTelegramShare } from "@/lib/telegram";
 import { trendUsageLabel } from "@/lib/trend-usage";
+import { isLetterField, isPlateDigitsField } from "@/lib/trend-user-fields";
 import type {
   TrendItem,
   TrendQualityOption,
@@ -176,6 +177,7 @@ function money(value?: string | null): string {
 function userFieldValid(field: TrendUserField, value: string): boolean {
   const clean = value.trim();
   if (!clean) return field.required === false;
+  if (field.type === "number" && isPlateDigitsField(field.label)) return /^[0-9]+$/.test(clean);
   if (field.type === "number") return TREND_USER_NUMBER_RE.test(clean);
   return clean.length <= Math.max(1, Math.min(160, field.max_length || 160));
 }
@@ -981,6 +983,9 @@ export default function TrendPage() {
   const maximum = Math.max(minimum, Number(trend?.reference_requirements?.image?.max ?? trend?.reference_requirements?.max ?? minimum));
   const videoCount = Number(trend?.reference_requirements?.video?.min || 0);
   const userFields = (trend?.user_fields || []).slice(0, 6);
+  const plateFields = userFields.length === 4
+    && userFields.filter(field => field.type === "text" && isLetterField(field.label)).length === 2
+    && userFields.filter(field => field.type === "number" && isPlateDigitsField(field.label)).length === 2;
   const hasImageReferences = trend?.reference_schema
     ? trend.reference_schema.slots.some(slot => slot.kind === "image" && (slot.source === "admin" || Boolean(namedReferences[slot.id])))
     : references.length > 0;
@@ -1280,35 +1285,47 @@ export default function TrendPage() {
             </div> : null}
 
             {userFields.length ? (
-              <div className="trend-user-fields">
-                <strong>Персонализируйте шаблон</strong>
-                <p className="muted">Заполните только свои данные. Скрытый промпт останется скрытым.</p>
-                {userFields.map((field) => {
+              <section className={`trend-user-fields ${styles.personalization}`} aria-labelledby="trend-personalization-title">
+                <div className={styles.personalizationHead}>
+                  <h2 id="trend-personalization-title">Персонализируйте шаблон</h2>
+                  <p className="muted">Заполните только свои данные. Скрытый промпт останется скрытым.</p>
+                </div>
+                <div className={`${styles.personalizationGrid}${plateFields ? ` ${styles.plateGrid}` : ""}`}>
+                {userFields.map((field, index) => {
                   const value = userValues[field.key] || "";
                   const valid = userFieldValid(field, value);
-                  return <label key={field.key} className="trend-user-field">
-                    <span>{field.label}{field.required === false ? "" : " *"}</span>
-                    <div className="trend-user-field-input">
+                  const invalid = Boolean(value) && !valid;
+                  const fieldId = `trend-personalization-field-${index}`;
+                  const descriptionIds = [field.suffix ? `${fieldId}-suffix` : "", invalid ? `${fieldId}-error` : ""].filter(Boolean).join(" ");
+                  return <label key={field.key} className={`trend-user-field ${styles.personalizationField}`}>
+                    <span id={`${fieldId}-label`} className={styles.personalizationLabel}>{field.label}{field.required === false ? "" : <span aria-hidden="true"> *</span>}</span>
+                    <span className={`trend-user-field-input ${styles.personalizationInput}`}>
                       <input
                         type={field.type === "date" ? "date" : "text"}
-                        inputMode={field.type === "number" ? "decimal" : "text"}
+                        inputMode={field.type === "number" ? (isPlateDigitsField(field.label) ? "numeric" : "decimal") : "text"}
+                        autoCapitalize={field.type === "text" && isLetterField(field.label) ? "characters" : undefined}
                         value={value}
                         maxLength={field.type === "date" ? undefined : Math.max(1, Math.min(160, field.max_length || 160))}
                         placeholder={field.placeholder || ""}
-                        aria-invalid={Boolean(value) && !valid}
+                        aria-labelledby={`${fieldId}-label`}
+                        aria-describedby={descriptionIds || undefined}
+                        aria-required={field.required !== false}
+                        aria-invalid={invalid}
                         disabled={running}
                         onChange={(event) => {
                           let nextValue = event.target.value;
-                          if (field.type === "number") nextValue = nextValue.replace(/[^0-9.,-]/g, "").slice(0, 160);
+                          if (field.type === "number") nextValue = nextValue.replace(isPlateDigitsField(field.label) ? /[^0-9]/g : /[^0-9.,-]/g, "").slice(0, 160);
+                          if (field.type === "text" && isLetterField(field.label)) nextValue = nextValue.toUpperCase();
                           setUserValues((current) => ({ ...current, [field.key]: nextValue }));
                         }}
                       />
-                      {field.suffix ? <span>{field.suffix}</span> : null}
-                    </div>
-                    {value && !valid ? <small className="action-error">Проверьте значение поля «{field.label}»</small> : null}
+                      {field.suffix ? <span id={`${fieldId}-suffix`} className={styles.personalizationSuffix}>{field.suffix}</span> : null}
+                    </span>
+                    {invalid ? <small id={`${fieldId}-error`} className={`action-error ${styles.personalizationError}`}>Проверьте значение поля «{field.label}»</small> : null}
                   </label>;
                 })}
-              </div>
+                </div>
+              </section>
             ) : null}
 
             {error ? <div className="action-error" role="alert">{error}</div> : null}

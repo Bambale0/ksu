@@ -469,3 +469,136 @@
   .workflowLockOverlay,
   .workflowLockDialog { transition: none; animation: none; }
 }
+
+
+/* Personalized trend inputs are local to the runner, not the global form UI. */
+.personalization {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .035);
+  container-type: inline-size;
+}
+
+.personalizationHead {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.personalizationHead h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 750;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.personalizationHead p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.personalizationGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  align-items: start;
+}
+
+.personalizationField {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto auto;
+  gap: 6px;
+  align-content: start;
+}
+
+.personalizationLabel {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.personalizationLabel > span {
+  color: var(--violet-soft);
+}
+
+.personalizationInput {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+
+.personalizationInput input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 0%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.4;
+  color-scheme: dark;
+  scroll-margin-block: 20px;
+}
+
+.personalizationInput input::placeholder {
+  color: var(--muted);
+}
+
+.personalizationInput input:focus {
+  border-color: var(--violet-soft);
+  outline: 2px solid var(--violet-soft);
+  outline-offset: 2px;
+}
+
+.personalizationInput input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.personalizationInput input:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.personalizationSuffix {
+  flex: 0 1 auto;
+  max-width: 40%;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.personalizationError {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* On very small Telegram viewports keep a single column. At usable widths
+   the four plate segments form a compact 2 x 2 grid in their original order. */
+@container (min-width: 260px) {
+  .plateGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .plateGrid .personalizationLabel {
+    min-height: 2.8em;
+  }
+}

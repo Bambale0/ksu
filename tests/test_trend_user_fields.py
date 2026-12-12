@@ -122,3 +122,31 @@ def test_date_fields_preserve_valid_iso_dates(value):
     fields = normalize_trend_user_fields([{"key": "Дата"}], prompt="Date {{Дата}}")
 
     assert render_trend_prompt("Date {{Дата}}", fields, {"Дата": value}).startswith("Date " + value)
+
+
+@pytest.mark.parametrize("configured", [False, True])
+def test_plate_fields_accept_letters_and_preserve_leading_zeroes(configured):
+    labels = ["Первая буква номера", "Три цифры номера", "Последние две буквы номера", "Код региона"]
+    values = dict(zip(labels, ["а", "007", "bк", "077"]))
+    prompt = " ".join("{{" + label + "}}" for label in labels)
+    raw = [{"key": label, "type": "number"} for label in labels] if configured else None
+    fields = normalize_trend_user_fields(raw, prompt=prompt)
+    assert [field["type"] for field in fields] == ["text", "number", "text", "number"]
+    assert render_trend_prompt(prompt, fields, values).startswith("А 007 BК 077")
+    for label in (labels[1], labels[3]):
+        with pytest.raises(TrendUserFieldsError, match="только цифры"):
+            render_trend_prompt(prompt, fields, {**values, label: "12.5"})
+
+
+@pytest.mark.parametrize("label, expected", [
+    ("Первая буква", "text"),
+    ("2 буквы номера", "text"),
+    ("Код региона (пример: 77)", "number"),
+    ("Количество букв номера", "number"),
+    ("Номер", "number"),
+    ("Регион проживания", "text"),
+    ("Надпись буквами", "text"),
+])
+def test_plate_inference_does_not_change_unrelated_fields(label, expected):
+    fields = normalize_trend_user_fields([{"key": label}], prompt="Portrait")
+    assert fields[0]["type"] == expected
