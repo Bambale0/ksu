@@ -178,8 +178,13 @@ test('notification loading does not flash empty state and one notification canno
 test('subscriptions distinguish loading from empty and media cards have an accessible name', async ({ page }) => {
   await installTelegram(page);
   await mockMe(page);
+  let releaseSubscriptions;
+  const subscriptionsGate = new Promise(resolve => { releaseSubscriptions = resolve; });
+  let authorRequests = 0;
+  let feedRequests = 0;
   await page.route('**/api/v1/social/subscriptions?limit=100', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    authorRequests += 1;
+    await subscriptionsGate;
     return json(route, {
       items: [{
         id: 'author_1',
@@ -193,7 +198,8 @@ test('subscriptions distinguish loading from empty and media cards have an acces
     });
   });
   await page.route('**/api/v1/social/subscriptions/feed?limit=50&offset=0', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    feedRequests += 1;
+    await subscriptionsGate;
     return json(route, {
       items: [{
         id: 'feed_1',
@@ -211,11 +217,17 @@ test('subscriptions distinguish loading from empty and media cards have an acces
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9WlVfFsAAAAASUVORK5CYII=', 'base64'),
   }));
 
-  await page.goto('/mini-app/subscriptions/');
-  await expect(page.getByText('Загружаем подписки…')).toBeVisible();
-  await expect(page.getByText('Здесь появятся публикации авторов, на которых вы подпишетесь.')).toHaveCount(0);
+  try {
+    await page.goto('/mini-app/subscriptions/');
+    await expect.poll(() => [authorRequests, feedRequests]).toEqual([1, 1]);
+    await expect(page.getByText('Загружаем подписки…')).toBeVisible();
+    await expect(page.getByText('Здесь появятся публикации авторов, на которых вы подпишетесь.')).toHaveCount(0);
+  } finally {
+    releaseSubscriptions();
+  }
 
   await expect(page.getByRole('button', { name: /Открыть работу Анна/ })).toBeVisible();
+  await expect(page.getByText('Загружаем подписки…')).toHaveCount(0);
   await expectTouchTargets(page);
 });
 
