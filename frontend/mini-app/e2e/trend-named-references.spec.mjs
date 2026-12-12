@@ -97,3 +97,32 @@ test('optional named WAN image removes 4K and submits an eligible resolution', a
   expect(state.runs[0].reference_inputs).toEqual([{ slot_id: 'image_1', kind: 'image', url: 'https://cdn.example/ref-2.png' }]);
   expect(state.errors).toEqual([]);
 });
+
+
+test('license plate fields select the correct keyboard and send uppercase letters and digits', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const labels = ['Первая буква номера', 'Три цифры номера', 'Последние две буквы номера', 'Код региона'];
+  const state = await setup(page, null, {
+    reference_requirements: { image: { min: 0, max: 0 } },
+    user_fields: labels.map((label, index) => ({ key: label, label, type: index % 2 ? 'number' : 'text', required: true })),
+  });
+  await page.goto(`/mini-app/trend/?id=${ID}`);
+  const run = page.getByRole('button', { name: 'Сгенерировать · 25 ROX' });
+  await expect(run).toBeDisabled();
+  const inputs = labels.map(label => page.getByLabel(label, { exact: false }));
+  for (const [index, input] of inputs.entries()) {
+    await expect(input).toHaveAttribute('inputmode', index % 2 ? 'numeric' : 'text');
+  }
+  await inputs[0].fill('а');
+  await inputs[1].fill('0a07');
+  await inputs[2].fill('bк');
+  await inputs[3].fill('0-77');
+  for (const [index, expected] of ['А', '007', 'BК', '077'].entries()) {
+    await expect(inputs[index]).toHaveValue(expected);
+  }
+  await expect(run).toBeEnabled();
+  await run.click();
+  await expect.poll(() => state.runs.length).toBe(1);
+  expect(state.runs[0].user_values).toEqual(Object.fromEntries(labels.map((label, i) => [label, ['А', '007', 'BК', '077'][i]])));
+  expect(state.errors).toEqual([]);
+});

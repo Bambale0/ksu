@@ -11,6 +11,7 @@ import { namedReferencesReady, referenceInputs } from "@/lib/trend-references";
 import { api } from "@/lib/api";
 import { copyToClipboard, haptic, notify, openTelegramShare } from "@/lib/telegram";
 import { trendUsageLabel } from "@/lib/trend-usage";
+import { isLetterField, isPlateDigitsField } from "@/lib/trend-user-fields";
 import type {
   TrendItem,
   TrendQualityOption,
@@ -176,6 +177,7 @@ function money(value?: string | null): string {
 function userFieldValid(field: TrendUserField, value: string): boolean {
   const clean = value.trim();
   if (!clean) return field.required === false;
+  if (field.type === "number" && isPlateDigitsField(field.label)) return /^[0-9]+$/.test(clean);
   if (field.type === "number") return TREND_USER_NUMBER_RE.test(clean);
   return clean.length <= Math.max(1, Math.min(160, field.max_length || 160));
 }
@@ -1291,7 +1293,8 @@ export default function TrendPage() {
                     <div className="trend-user-field-input">
                       <input
                         type={field.type === "date" ? "date" : "text"}
-                        inputMode={field.type === "number" ? "decimal" : "text"}
+                        inputMode={field.type === "number" ? (isPlateDigitsField(field.label) ? "numeric" : "decimal") : "text"}
+                        autoCapitalize={field.type === "text" && isLetterField(field.label) ? "characters" : undefined}
                         value={value}
                         maxLength={field.type === "date" ? undefined : Math.max(1, Math.min(160, field.max_length || 160))}
                         placeholder={field.placeholder || ""}
@@ -1299,7 +1302,8 @@ export default function TrendPage() {
                         disabled={running}
                         onChange={(event) => {
                           let nextValue = event.target.value;
-                          if (field.type === "number") nextValue = nextValue.replace(/[^0-9.,-]/g, "").slice(0, 160);
+                          if (field.type === "number") nextValue = nextValue.replace(isPlateDigitsField(field.label) ? /[^0-9]/g : /[^0-9.,-]/g, "").slice(0, 160);
+                          if (field.type === "text" && isLetterField(field.label)) nextValue = nextValue.toUpperCase();
                           setUserValues((current) => ({ ...current, [field.key]: nextValue }));
                         }}
                       />
