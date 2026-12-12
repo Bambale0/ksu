@@ -561,6 +561,38 @@ class NeironychGenerationProviderService:
             path.unlink(missing_ok=True)
 
     @classmethod
+    async def _defer_video_read_error(
+        cls,
+        session: AsyncSession,
+        *,
+        generation_id: uuid.UUID,
+        request_id: str,
+        error: NeironychProviderError,
+    ) -> Generation | None:
+        # A failed GET is not evidence that an accepted paid task failed.
+        # Recheck the bound attempt after I/O before recording its retry.
+        locked = await session.scalar(
+            select(Generation).where(Generation.id == generation_id).with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if locked is None or locked.status in {"succeeded", "failed"}:
+            return locked
+        if locked.provider != "neironych" or locked.external_id != request_id:
+            return locked
+        if (locked.parameters or {}).get(NEIRONYCH_MANUAL_REVIEW_KEY):
+            return locked
+        locked = await cls._record_response(session, locked, error=error)
+        delay = max(settings.neironych_poll_seconds, error.retry_after or 0)
+        locked.parameters = {
+            **(locked.parameters or {}),
+            "_neironych_next_poll_at": (
+                datetime.now(timezone.utc) + timedelta(seconds=delay)
+            ).isoformat(),
+        }
+        await session.commit()
+        return locked
+
+    @classmethod
     async def sync_video(
         cls,
         session: AsyncSession,
@@ -600,14 +632,9 @@ class NeironychGenerationProviderService:
             try:
                 status, provider_error, _ = await client.get_video(request_id)
             except NeironychProviderError as exc:
-                generation = await cls._record_response(session, generation, error=exc)
-                if (generation.provider == "neironych" and generation.status not in {"succeeded", "failed"}
-                        and not (generation.parameters or {}).get(NEIRONYCH_MANUAL_REVIEW_KEY)):
-                    delay = max(settings.neironych_poll_seconds, exc.retry_after or 0)
-                    generation.parameters = {**(generation.parameters or {}),
-                        "_neironych_next_poll_at": (datetime.now(timezone.utc) + timedelta(seconds=delay)).isoformat()}
-                    await session.commit()
-                return generation
+                return await cls._defer_video_read_error(
+                    session, generation_id=generation_id, request_id=request_id, error=exc,
+                )
             if is_success_status(status):
                 handle = tempfile.NamedTemporaryFile(
                     prefix="ksu-neironych-video-",
@@ -617,11 +644,18 @@ class NeironychGenerationProviderService:
                 path = Path(handle.name)
                 handle.close()
                 try:
-                    content_type = await client.download_content_to(
-                        request_id,
-                        path,
-                        max_bytes=settings.media_ingest_max_bytes,
-                    )
+                    try:
+                        content_type = await client.download_content_to(
+                            request_id,
+                            path,
+                            max_bytes=settings.media_ingest_max_bytes,
+                        )
+                    except NeironychProviderError as exc:
+                        if exc.status_code not in {429, 502, 503, 504}:
+                            raise
+                        return await cls._defer_video_read_error(
+                            session, generation_id=generation_id, request_id=request_id, error=exc,
+                        )
                     return await cls._complete_local_file(
                         session,
                         generation.id,

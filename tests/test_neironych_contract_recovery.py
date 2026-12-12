@@ -481,3 +481,58 @@ async def test_late_pending_status_cannot_resurrect_refunded_video(monkeypatch):
             )
         ).all()
         assert len(refunds) == 1
+
+
+@pytest.mark.asyncio
+async def test_completed_video_content_503_preserves_task_and_retry_after(monkeypatch):
+    gid = await generation()
+    external_id = f"content-recovery-{gid}"
+    async with SessionFactory() as session:
+        row = await session.get(Generation, gid)
+        row.status = "generating"
+        row.external_id = external_id
+        await session.commit()
+    calls = []
+
+    class Client:
+        def __init__(self, *args):
+            pass
+
+        async def aclose(self):
+            pass
+
+        async def get_video(self, request_id):
+            calls.append(("status", request_id))
+            return "done", "", {}
+
+        async def download_content_to(self, request_id, path, *, max_bytes):
+            calls.append(("content", request_id))
+            raise NeironychProviderError(
+                "Neironych API HTTP 503: provider_temporarily_unavailable",
+                status_code=503,
+                error_code="provider_temporarily_unavailable",
+                retry_after=120,
+            )
+
+    monkeypatch.setattr("app.services.neironych_generation_provider.NeironychVideoClient", Client)
+    async with SessionFactory() as session:
+        await Service.sync_video(session, request_id=external_id, generation_id=gid)
+    async with SessionFactory() as session:
+        row = await session.get(Generation, gid)
+        assert row.status == "generating"
+        assert row.provider == "neironych"
+        assert row.external_id == external_id
+        assert row.parameters["_provider_response"]["http_status"] == 503
+        assert row.parameters["_provider_response"]["retry_after"] == 120
+        assert GenerationWorkerService._neironych_delay(row) >= 119
+        await Service.sync_video(session, request_id=external_id, generation_id=gid)
+        refunds = (
+            await session.scalars(
+                select(WalletTransaction).where(
+                    WalletTransaction.reference_id == str(gid),
+                    WalletTransaction.kind == "generation_refund",
+                )
+            )
+        ).all()
+        assert refunds == []
+    assert calls == [("status", external_id), ("content", external_id)]
