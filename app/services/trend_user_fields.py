@@ -50,7 +50,7 @@ class TrendUserFieldSpec:
     max_length: int = MAX_FIELD_VALUE_LENGTH
 
 
-def infer_field_type(label: str) -> str:
+def _field_words(label: str) -> list[str]:
     normalized = str(label or "").strip().lower()
     # Remove nested explanations while retaining words after a parenthesis.
     while True:
@@ -64,8 +64,39 @@ def infer_field_type(label: str) -> str:
         if word in _EXAMPLE_WORDS:
             words = words[:index]
             break
+    return words
+
+
+_LETTER_WORDS = frozenset(("буква", "буквы", "букв", "букву", "буквой", "буквами"))
+_NUMBER_NAME_WORDS = frozenset(("номер", "номера", "номеров"))
+
+
+def is_letter_field(label: str) -> bool:
+    words = _field_words(label)
+    return bool(
+        words and words[0] not in _TEXT_FIELD_START_WORDS
+        and _LETTER_WORDS.intersection(words)
+        and not (_NUMBER_FIELD_WORDS - _NUMBER_NAME_WORDS).intersection(words)
+        and not _DATE_FIELD_WORDS.intersection(words)
+    )
+
+
+def is_plate_digits_field(label: str) -> bool:
+    words = _field_words(label)
+    return bool(words and words[0] not in _TEXT_FIELD_START_WORDS and (
+        any(words[i:i + 2] == ["код", "региона"] for i in range(len(words) - 1))
+        or ("цифры" in words and ("три" in words or bool(_NUMBER_NAME_WORDS.intersection(words))))
+    ))
+
+
+def infer_field_type(label: str) -> str:
+    words = _field_words(label)
     if words and words[0] in _TEXT_FIELD_START_WORDS:
         return "text"
+    if is_letter_field(label):
+        return "text"
+    if is_plate_digits_field(label):
+        return "number"
 
     # The phrase names a season, not a numeric year. Preserve other hints.
     semantic_words: list[str] = []
@@ -193,6 +224,10 @@ def _validated_field_value(spec: TrendUserFieldSpec, raw_value: str) -> str:
         if spec.required:
             raise TrendUserFieldsError(f"Заполните поле «{spec.label}»")
         return ""
+    if spec.field_type == "text" and is_letter_field(spec.label):
+        value = value.upper()
+    if spec.field_type == "number" and is_plate_digits_field(spec.label) and not re.fullmatch(r"[0-9]+", value):
+        raise TrendUserFieldsError(f"Поле «{spec.label}» должно содержать только цифры")
     if spec.field_type == "number" and not _NUMBER_RE.fullmatch(value):
         raise TrendUserFieldsError(f"Поле «{spec.label}» должно быть числом")
     if spec.field_type == "date":
