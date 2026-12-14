@@ -11,6 +11,16 @@ import { requestTelegramDownload } from "@/lib/telegram";
 type OwnedMedia = { id?: string; url?: string; download_url?: string; download_filename?: string; public_url?: string; content_type?: string | null; size_bytes?: number | null; ordinal?: number };
 type GenerationWithMedia = Omit<Generation, "media"> & { media?: OwnedMedia[] };
 
+function safeOriginalUrl(value: string | null | undefined): string {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
 function sizeLabel(bytes?: number | null): string {
   if (!bytes) return "";
   const mb = bytes / 1024 / 1024;
@@ -116,8 +126,8 @@ export default function DownloadsPage() {
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
     setError("");
+    const generation = new URLSearchParams(window.location.search).get("generation");
     try {
-      const generation = new URLSearchParams(window.location.search).get("generation");
       let works: GenerationWithMedia[];
       if (generation !== null) {
         if (!isGenerationId(generation)) throw new Error("Ссылка на работу недействительна.");
@@ -135,6 +145,7 @@ export default function DownloadsPage() {
       if (version === requestVersion.current) setItems(works);
     } catch (reason) {
       if (version === requestVersion.current) {
+        if (generation !== null) setItems([]);
         setError(reason instanceof Error ? reason.message : "Не удалось загрузить файлы");
       }
     }
@@ -169,7 +180,9 @@ export default function DownloadsPage() {
         <div className="transaction-list">{items.length ? items.map((item) => {
           const model = typeof item.model === "object" ? item.model?.title : String(item.model || "ROXY");
           const owned = (item.media || []).filter((media) => media.id && media.download_url);
-          const fallback = new URLSearchParams(window.location.search).has("generation") || item.media_delivery ? "" : item.result_url || item.result_urls?.[0] || "";
+          // Keep the original result available while owned ingestion is pending
+          // or has failed. Only use URLs from this authenticated work response.
+          const fallback = [item.result_url, ...(item.result_urls || [])].map(safeOriginalUrl).find(Boolean);
           const delivery = item.media_delivery;
           return <div className="transaction" key={item.id} style={{ alignItems: "flex-start" }}>
             <div><strong>{model || "ROXY"}</strong><small>{dateTime(item.created_at)}</small>{delivery?.state === "pending" ? <small>Сохраняем файлы: {delivery.ready}/{delivery.expected}</small> : null}{delivery?.state === "failed" ? <small>Не все файлы сохранены: {delivery.ready}/{delivery.expected}</small> : null}{item.prompt && !item.prompt_hidden ? <small>{item.prompt.slice(0, 120)}</small> : null}</div>
