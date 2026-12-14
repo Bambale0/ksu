@@ -16,6 +16,9 @@ SEEDANCE_MODELS = {
     "seedance-2.5",
 }
 
+# Explicit formats prevent the iOS file picker from treating audio/* as video/*.
+MP3_WAV_ACCEPT = ".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav"
+
 REFERENCE_FIELD_NAMES = {
     "image_urls",
     "input_urls",
@@ -209,7 +212,7 @@ def _patch_seedance_multiref_schema(schema: dict[str, Any], model_id: str) -> No
         "reference_audio_urls",
         label="Аудио-референсы",
         control="files",
-        accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav",
+        accept=MP3_WAV_ACCEPT,
         max_items=audio_limit,
         max_size_mb=15,
     )
@@ -249,6 +252,7 @@ def build_public_model_ui_schema(model: dict[str, Any]) -> dict[str, Any]:
         ]}
         for field, label, maximum in zip(fields, ("Фото", "Видео", "Аудио"), (50, 10, 10)):
             _patch_field(schema, field, label=label, max_items=maximum, required=False)
+        _patch_field(schema, "reference_audio_urls", accept=MP3_WAV_ACCEPT)
         _patch_field(schema, "prompt", placeholder="Опишите видео. Для привязки используйте @Image 1, @Video 1, @Audio 1.")
         schema["billing_source"] = "output_plus_reference_video"
     if model_id in SEEDANCE_MODELS:
