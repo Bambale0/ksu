@@ -214,6 +214,10 @@ def test_telegram_video_keyboard_does_not_offer_image_only_actions(monkeypatch: 
     assert "⚙️ Изменить параметры" in labels
     assert "🎬 Оживить" not in labels
     assert "💅 Изменить образ" not in labels
+    download = next(button for row in keyboard.inline_keyboard for button in row if button.text == "📥 Скачать видео")
+    assert download.url is None
+    assert download.web_app is not None
+    assert download.web_app.url == f"https://roxy.example/mini-app/downloads/?generation={generation.id}"
 
 
 def test_telegram_audio_keyboard_has_only_general_actions(monkeypatch: pytest.MonkeyPatch) -> None:

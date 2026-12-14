@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import SendDocument, SendPhoto, SendVideo
-from aiogram.types import FSInputFile
+from aiogram.types import FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from app.core.config import settings
 from app.services.local_media_storage import LOCAL_MEDIA_BUCKET, LocalMediaStorage
@@ -431,3 +431,30 @@ async def test_provider_fallback_download_has_wall_clock_budget(
             caption="ready",
             reply_markup=None,
         )
+
+
+@pytest.mark.asyncio
+async def test_large_durable_video_uses_private_download_instead_of_telegram_upload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "public_base_url", "https://roxy.example")
+    job = generation()
+    asset = SimpleNamespace(status="ready", object_key="owned.mp4", bucket=LOCAL_MEDIA_BUCKET, size_bytes=60 * 1024 * 1024)
+    markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text="Скачать видео", web_app=WebAppInfo(url=f"https://roxy.example/mini-app/downloads/?generation={job.id}"),
+    )]])
+
+    class LargeVideoBot(DirectBot):
+        async def send_message(self, **kwargs: Any) -> FakeMessage:
+            assert kwargs["reply_markup"] is markup
+            assert "Скачать видео" in kwargs["text"]
+            return FakeMessage()
+
+    bot = LargeVideoBot()
+    message = await send_generation_result_media(
+        bot, session=FakeSession(asset), chat_id=1, generation=job, media_type="video",
+        result_url="https://provider.example/result.mp4", caption="Готово", reply_markup=markup,
+    )
+    assert message.message_id == 77
+    assert not bot.video_calls
+    assert not bot.document_calls

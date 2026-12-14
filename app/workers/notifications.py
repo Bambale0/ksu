@@ -259,7 +259,12 @@ def _generation_keyboard(
         rows.append(action_buttons[index:index + 2])
 
     utilities: list[InlineKeyboardButton] = []
-    if original_url and original_url.startswith(("https://", "http://")):
+    video = _generation_media_type(generation) == "video"
+    if video and original_url and settings.public_base_url:
+        downloads = f"{settings.public_base_url.rstrip('/')}/mini-app/downloads/"
+        url = f"{downloads}?{urlencode({'generation': str(generation.id)})}"
+        utilities.append(InlineKeyboardButton(text="📥 Скачать видео", web_app=WebAppInfo(url=url)))
+    elif not video and original_url and original_url.startswith(("https://", "http://")):
         utilities.append(InlineKeyboardButton(text="📥 Скачать оригинал", url=original_url))
     app_url = _mini_app_url(generation.id)
     if app_url:

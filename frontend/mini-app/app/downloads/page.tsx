@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { StandaloneShell } from "@/components/standalone-shell";
 import { customerRequest, dateTime } from "@/lib/customer-api";
 import type { Generation } from "@/lib/types";
-import { subscribeToGenerationUpdates } from "@/lib/generation-delivery";
+import { isGenerationId, subscribeToGenerationUpdates } from "@/lib/generation-delivery";
 import { requestTelegramDownload } from "@/lib/telegram";
 
 type OwnedMedia = { id?: string; url?: string; download_url?: string; download_filename?: string; public_url?: string; content_type?: string | null; size_bytes?: number | null; ordinal?: number };
@@ -117,10 +117,22 @@ export default function DownloadsPage() {
     const version = ++requestVersion.current;
     setError("");
     try {
-      const payload = await customerRequest<{ items: GenerationWithMedia[] }>("/api/v1/generations?limit=50&status=succeeded");
+      const generation = new URLSearchParams(window.location.search).get("generation");
+      let works: GenerationWithMedia[];
+      if (generation !== null) {
+        if (!isGenerationId(generation)) throw new Error("Ссылка на работу недействительна.");
+        const work = await customerRequest<GenerationWithMedia>("/api/v1/generations/" + generation);
+        if (work?.id !== generation || work.status !== "succeeded") {
+          throw new Error("Готовая работа не найдена.");
+        }
+        works = [work];
+      } else {
+        const payload = await customerRequest<{ items: GenerationWithMedia[] }>("/api/v1/generations?limit=50&status=succeeded");
+        works = payload.items || [];
+      }
       // Multiple results can finish together; a stale response must never
       // overwrite a more recent owned-media view.
-      if (version === requestVersion.current) setItems(payload.items || []);
+      if (version === requestVersion.current) setItems(works);
     } catch (reason) {
       if (version === requestVersion.current) {
         setError(reason instanceof Error ? reason.message : "Не удалось загрузить файлы");
@@ -157,7 +169,7 @@ export default function DownloadsPage() {
         <div className="transaction-list">{items.length ? items.map((item) => {
           const model = typeof item.model === "object" ? item.model?.title : String(item.model || "ROXY");
           const owned = (item.media || []).filter((media) => media.id && media.download_url);
-          const fallback = item.media_delivery ? "" : item.result_url || item.result_urls?.[0] || "";
+          const fallback = new URLSearchParams(window.location.search).has("generation") || item.media_delivery ? "" : item.result_url || item.result_urls?.[0] || "";
           const delivery = item.media_delivery;
           return <div className="transaction" key={item.id} style={{ alignItems: "flex-start" }}>
             <div><strong>{model || "ROXY"}</strong><small>{dateTime(item.created_at)}</small>{delivery?.state === "pending" ? <small>Сохраняем файлы: {delivery.ready}/{delivery.expected}</small> : null}{delivery?.state === "failed" ? <small>Не все файлы сохранены: {delivery.ready}/{delivery.expected}</small> : null}{item.prompt && !item.prompt_hidden ? <small>{item.prompt.slice(0, 120)}</small> : null}</div>
