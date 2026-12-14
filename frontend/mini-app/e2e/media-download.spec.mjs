@@ -87,6 +87,7 @@ function downloadAction(page, name = /^Скачать/) {
 async function setup(page, attachment, {
   native = false, throws = false, accepted = true, stale = false,
   metadataReady, metadataDelayMs = 0, descriptorResponse, extraMedia = false,
+  workResponse,
 } = {}) {
   const nativeCalls = [];
   await page.exposeFunction('__recordNativeDownload', (params) => nativeCalls.push(params));
@@ -140,9 +141,18 @@ async function setup(page, attachment, {
       const reply = descriptorResponse?.(descriptorRequests.length, descriptor) || { body: descriptor };
       return json(reply.body, reply.status || 200);
     }
-    if (path === '/api/v1/generations') {
-      listRequests++;
+    if (path === '/api/v1/generations/' + GENERATION_ID && workResponse) {
       expect(request.headers()['x-telegram-init-data']).toBe('synthetic-download-initdata');
+      return json(workResponse.body, workResponse.status || 200);
+    }
+    if (path === '/api/v1/generations') {
+      expect(request.headers()['x-telegram-init-data']).toBe('synthetic-download-initdata');
+      // The global delivery bridge discovers owner history on every route.
+      // Keep that request separate from any list fallback in DownloadsPage.
+      if (new URL(request.url()).searchParams.get('limit') === '24') {
+        return json({ items: [], has_more: false });
+      }
+      listRequests++;
       const selected = {
         id: ASSET_ID, url: attachment.url.replace('?download=1', ''),
         download_url: stale ? attachment.oldUrl : attachment.url, download_filename: FILE_NAME,
@@ -157,8 +167,8 @@ async function setup(page, attachment, {
     }
     return json({ items: [] });
   });
-  await page.goto('/mini-app/downloads/');
-  await expect(downloadAction(page).first()).toBeVisible();
+  await page.goto('/mini-app/downloads/' + (workResponse ? '?generation=' + GENERATION_ID : ''));
+  if (!workResponse) await expect(downloadAction(page).first()).toBeVisible();
   if (stale) attachment.expireOld();
   return {
     descriptorRequests, nativeCalls,
@@ -358,4 +368,53 @@ test('removing an asset during descriptor refresh aborts without a late download
   }
   expect(api.nativeCalls).toEqual([]);
   expect(attachment.requests).toEqual([]);
+});
+
+const providerOriginal = 'https://provider.example/original.mp4';
+for (const state of ['pending', 'failed', 'ready']) {
+  test('private exact work preserves correct video access when storage is ' + state, async ({ page, attachment }) => {
+    const ready = state === 'ready';
+    const api = await setup(page, attachment, { native: true, workResponse: { body: {
+      id: GENERATION_ID, status: 'succeeded', created_at: '2026-11-06T01:00:00Z',
+      model: { title: 'Synthetic video' }, result_url: providerOriginal,
+      media_delivery: { state, ready: ready ? 1 : 0, expected: 1 },
+      media: ready ? [{ id: ASSET_ID, url: attachment.url, download_url: attachment.url }] : [],
+    } } });
+    if (ready) {
+      await downloadAction(page).click();
+      await expect.poll(() => api.nativeCalls.length).toBe(1);
+      await expect(page.getByRole('link', { name: 'Открыть результат' })).toHaveCount(0);
+    } else {
+      await expect(page.getByRole('link', { name: 'Открыть результат' })).toHaveAttribute('href', providerOriginal);
+      await expect(downloadAction(page)).toHaveCount(0);
+    }
+    expect(api.listRequests()).toBe(0);
+  });
+}
+
+for (const response of [
+  { status: 404, body: { detail: 'Generation not found' } },
+  { body: { id: OTHER_ID, status: 'succeeded', result_url: providerOriginal } },
+]) {
+  test('private exact work hides fallback for ' + (response.status ? 'missing or denied work' : 'mismatched work identity'), async ({ page, attachment }) => {
+    const api = await setup(page, attachment, { workResponse: response });
+    const message = response.status
+      ? 'Данные не найдены или больше недоступны.'
+      : 'Готовая работа не найдена.';
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(message);
+    await expect(page.getByRole('link', { name: 'Открыть результат' })).toHaveCount(0);
+    expect(api.listRequests()).toBe(0);
+  });
+}
+
+test('private exact work never offers a non-HTTPS result link', async ({ page, attachment }) => {
+  const api = await setup(page, attachment, { workResponse: { body: {
+    id: GENERATION_ID, status: 'succeeded', created_at: '2026-11-06T01:00:00Z',
+    model: { title: 'Synthetic video' }, result_url: 'data:video/mp4,untrusted',
+    media_delivery: { state: 'failed', ready: 0, expected: 1 }, media: [],
+  } } });
+  await expect(page.getByText('Synthetic video', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Открыть результат' })).toHaveCount(0);
+  await expect(downloadAction(page)).toHaveCount(0);
+  expect(api.listRequests()).toBe(0);
 });

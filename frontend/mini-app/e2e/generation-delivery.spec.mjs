@@ -134,12 +134,15 @@ test('ordinary generation is recovered after reload without Telegram delivery', 
 
 test('completed work refreshes the standalone downloads screen without manual reload', async ({ page }) => {
   await telegramWithoutChat(page);
+  const originalUrl = 'https://provider.example/downloads/original.gif';
   await fakeApi(page, {
     taskId: TREND_TASK_ID,
-    details: (n) => n < 3 ? task(TREND_TASK_ID, 'generating') : task(TREND_TASK_ID, 'succeeded', true),
+    details: (n) => n < 3 ? task(TREND_TASK_ID, 'generating') : {
+      ...task(TREND_TASK_ID, 'succeeded', true), result_url: originalUrl, result_urls: [originalUrl],
+    },
   });
   await page.goto('/mini-app/downloads/');
-  await expect(page.getByRole('link', { name: /Открыть результат/ })).toHaveAttribute('href', IMAGE_URL, { timeout: 20000 });
+  await expect(page.getByRole('link', { name: /Открыть результат/ })).toHaveAttribute('href', originalUrl, { timeout: 20000 });
 });
 
 test('failed generation updates the existing preview, then polling stops', async ({ page }) => {

@@ -219,6 +219,21 @@ async def send_generation_result_media(  # type: ignore[no-untyped-def]
         and asset.bucket
         else None
     )
+    # Cloud Bot API accepts videos up to 50 MB. For a known larger owned
+    # original, skip both uploads and offer the authenticated download page.
+    if (
+        media_type == "video"
+        and ready_asset is not None
+        and (getattr(ready_asset, "size_bytes", None) or 0) > 50 * 1024 * 1024
+        and reply_markup is not None
+        and settings.public_base_url
+    ):
+        return await bot.send_message(
+            chat_id=chat_id,
+            text=caption + "\n\nВидео готово. Нажмите «Скачать видео», чтобы сохранить оригинал.",
+            reply_markup=reply_markup,
+        )
+
     storage: ObjectStorage | None = None
     remote_url = result_url
     use_remote_fast_path = True
