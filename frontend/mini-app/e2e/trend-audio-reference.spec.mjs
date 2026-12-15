@@ -6,6 +6,11 @@ const seedance = {
   known_fields: ['prompt', 'reference_image_urls', 'reference_audio_urls', 'duration', 'resolution', 'aspect_ratio'],
   required_fields: ['prompt', 'duration'], duration_field: 'duration', reference_capacity: 30,
 };
+const happywanAudioAccept = '.mp3,.wav,audio/mpeg,audio/wav,audio/x-wav';
+const happywan = {
+  ...seedance, id: 'happywan', title: 'HappyWan', family: 'happywan',
+  ui_schema: { fields: [{ name: 'reference_audio_urls', type: 'file', accept: happywanAudioAccept }] },
+};
 const imageModel = { id: 'nano-banana-pro', title: 'Nano Banana Pro', family: 'nanobanana', media_type: 'image', known_fields: ['image_input'] };
 const recipe = {
   model_id: seedance.id, media_type: 'video', prompt: 'Анимация @Image1 со звуком @Audio1',
@@ -14,10 +19,10 @@ const recipe = {
   parameters: { resolution: '720p', duration: 10, aspect_ratio: '9:16' },
 };
 
-async function setup(page, { admin = true, audio = false } = {}) {
+async function setup(page, { admin = true, audio = false, model = seedance } = {}) {
   const state = { writes: [], uploads: 0, errors: [], items: [{
     id: 'template_1', title: 'Шаблон со звуком', is_active: true,
-    payload: { ...recipe, parameters: { ...recipe.parameters, ...(audio ? { reference_audio_urls: [audioUrl] } : {}) } },
+    payload: { ...recipe, model_id: model.id, parameters: { ...recipe.parameters, ...(audio ? { reference_audio_urls: [audioUrl] } : {}) } },
   }] };
   page.on('pageerror', error => state.errors.push(error.message));
   await page.setViewportSize({ width: 393, height: 852 });
@@ -37,7 +42,7 @@ async function setup(page, { admin = true, audio = false } = {}) {
     if (path === '/api/v1/me') return json({ id: 'admin', first_name: 'QA', telegram_id: 777, is_admin: admin, balance_rox: '1000' });
     if (path === '/api/v1/onboarding') return json({ enabled: false, completed: true });
     if (path === '/api/v1/generations/models') return json({ models: [], families: [] });
-    if (path === '/api/v1/trends/manage' && request.method() === 'GET') return json({ items: state.items, models: [seedance, imageModel] });
+    if (path === '/api/v1/trends/manage' && request.method() === 'GET') return json({ items: state.items, models: [model, imageModel] });
     if (path.startsWith('/api/v1/trends/manage') && request.method() !== 'GET') {
       const body = request.postDataJSON();
       state.writes.push(body);
@@ -83,6 +88,19 @@ test('admin uploads a verified model audio reference into the template recipe', 
   expect(state.writes[0].payload.prompt).toBe(recipe.prompt);
   expect(state.uploads).toBe(1);
   expect(state.errors).toEqual([]);
+});
+
+test('HappyWan trend adopts the model iPhone audio picker and saves attached audio', async ({ page }) => {
+  const state = await setup(page, { model: happywan });
+  const form = await edit(page);
+  const picker = form.getByLabel('Добавить аудиореференс');
+  await expect(picker).toHaveAttribute('accept', happywanAudioAccept);
+  await picker.setInputFiles(file);
+  await expect(form.locator('audio')).toHaveAttribute('src', audioUrl);
+  await form.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  expect(state.writes[0].payload.model_id).toBe('happywan');
+  expect(state.writes[0].payload.parameters.reference_audio_urls).toEqual([audioUrl]);
 });
 
 test('new template can attach audio without editing JSON', async ({ page }) => {

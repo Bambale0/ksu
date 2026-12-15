@@ -617,6 +617,9 @@ export function InlineTrendAdmin() {
   );
   const referenceAllowed = draft.mode === "legacy" && modelAcceptsReferences(selectedModel);
   const audioAllowed = draft.mode === "legacy" && Boolean(selectedModel?.known_fields?.includes("reference_audio_urls"));
+  const modelAudioAccept = selectedModel?.ui_schema?.fields?.find((field) => field.name === "reference_audio_urls")?.accept;
+  // Match the model picker; a bare audio/* can gray out local audio in Telegram on iOS.
+  const audioAccept = modelAudioAccept && modelAudioAccept !== "audio/*" ? modelAudioAccept : ".mp3,.wav";
   const klingPinnedAllowed = draft.mode === "legacy" && draft.modelId === "kling-4.0";
   const pinnedVideoMaxMb = selectedModel?.ui_schema?.fields?.find((field) => field.name === "video_urls")?.max_size_mb;
   const templateVideoUrl = draft.mode === "legacy" ? draft.templateVideoUrl : "";
@@ -1261,7 +1264,7 @@ export function InlineTrendAdmin() {
           {audioAllowed || audioReferences.length ? <div className="inline-trend-user-fields-admin" role="group" aria-label="Аудиореференсы шаблона">
           <strong>Аудиореференсы для модели</strong>
           <small>Загрузите звук один раз — он будет использоваться при каждом запуске шаблона. В скрытом промпте укажите @Audio1 и опишите, как использовать звук. После удаления проверьте номера аудиореференсов в промпте.</small>
-          {audioAllowed ? <label><span>Добавить аудиореференс</span><input type="file" accept="audio/*" disabled={uploading || saving} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void uploadAudio(file); }} /></label> : <small>Выбранная модель не поддерживает эти аудиореференсы. Удалите их или выберите другую модель.</small>}
+          {audioAllowed ? <label><span>Добавить аудиореференс</span><input type="file" accept={audioAccept} disabled={uploading || saving} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void uploadAudio(file); }} /></label> : <small>Выбранная модель не поддерживает эти аудиореференсы. Удалите их или выберите другую модель.</small>}
           {uploading ? <small role="status">Сохраняю файл в ROXY…</small> : null}
           {audioReferences.map((url, index) => <div key={`${index}:${url}`}>
             <strong>@Audio{index + 1}</strong>
