@@ -134,6 +134,10 @@ Prefer GitHub search/fetch/compare/PR/workflow tools for discovery. A local chec
 
 ---
 
+## Public provider neutrality
+
+Show product/model names only on customer-facing surfaces (bot, Mini App, web, and public errors). Do not surface supplier names, routing IDs, fallback details, or raw upstream errors. Keep diagnostics in internal logs and access-controlled operator tooling. Test normal and failure paths when adding or changing integrations.
+
 ## Working agreements
 
 - Do not invent APIs, environment variables, database columns, external payloads, routes, services, or configuration keys. Verify them in code, docs, schemas, migrations, fixtures, tests, or official external documentation.

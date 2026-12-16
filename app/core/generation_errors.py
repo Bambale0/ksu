@@ -45,3 +45,20 @@ def kling4_public_failure_message(error: str | None) -> str | None:
     if any(marker in lowered for marker in ("validation", "invalid", "required", "unsupported", "contract")):
         return "Не удалось создать видео с выбранными настройками. Проверьте параметры и попробуйте ещё раз."
     return "Не удалось создать видео. Попробуйте повторить позже."
+
+
+def generation_public_error(
+    error: str | None, *, status: str, model_id: str = "", private_replay: bool = False,
+) -> str | None:
+    """Expose product-level copy only; keep raw diagnostics in the stored row."""
+    if not error:
+        return None
+    if private_replay:
+        return "Не удалось создать повтор. Попробуйте ещё раз."
+    if status != "failed":
+        return "Генерация ещё выполняется. Продолжаем обработку запроса."
+    message = kling4_public_failure_message(error)
+    if model_id == "kling-4.0" or prompt_length_failure_message(error):
+        return message
+    assert message is not None
+    return message.replace("Создание видео", "Генерация").replace("создать видео", "выполнить генерацию")

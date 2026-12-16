@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, or_, select
 
 from app.api.deps import CurrentUserDep, OptionalCurrentUserDep, RedisDep, SessionDep
-from app.core.generation_errors import kling4_public_failure_message
+from app.core.generation_errors import generation_public_error
 from app.db.history_models import GenerationHistoryState
 from app.db.media_models import MediaAsset
 from app.db.models import Generation
@@ -76,7 +76,6 @@ def _model_view(generation: Generation) -> dict[str, str | None]:
             "family": str(params.get("_model_family") or "suno"),
             "operation": str(params.get("_operation") or "text_to_music"),
             "media_type": str(params.get("_media_type") or "audio"),
-            "provider_model": provider_model,
         }
     try:
         spec = ModelCatalog.get(model_id)
@@ -87,7 +86,6 @@ def _model_view(generation: Generation) -> dict[str, str | None]:
             "family": str(params.get("_model_family") or "") or None,
             "operation": str(params.get("_operation") or generation.kind),
             "media_type": str(params.get("_media_type") or "") or None,
-            "provider_model": provider_model,
         }
     return {
         "id": spec.id,
@@ -95,7 +93,6 @@ def _model_view(generation: Generation) -> dict[str, str | None]:
         "family": str(params.get("_model_family") or spec.family),
         "operation": str(params.get("_operation") or spec.operation),
         "media_type": str(params.get("_media_type") or spec.media_type),
-        "provider_model": provider_model or spec.kie_model,
     }
 
 
@@ -170,15 +167,10 @@ def _generation_view(
     trend_hidden = generation.action_type == "trend"
     private_seedance_replay = is_private_seedance_author_replay(generation)
     prompt_hidden = trend_hidden or private_seedance_replay
-    public_error = generation.error
-    if str(params.get("_model_id") or "") == "kling-4.0" and public_error:
-        public_error = (
-            kling4_public_failure_message(public_error)
-            if generation.status == "failed"
-            else "Создание видео ещё выполняется. Продолжаем обработку запроса."
-        )
-    if private_seedance_replay and public_error:
-        public_error = "Не удалось создать повтор. Попробуйте ещё раз."
+    public_error = generation_public_error(
+        generation.error, status=generation.status, model_id=str(params.get("_model_id") or ""),
+        private_replay=private_seedance_replay,
+    )
     model = _model_view(generation)
     view: dict[str, object] = {
         "id": str(generation.id),
