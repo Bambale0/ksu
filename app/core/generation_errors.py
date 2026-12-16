@@ -61,4 +61,8 @@ def generation_public_error(
     if model_id == "kling-4.0" or prompt_length_failure_message(error):
         return message
     assert message is not None
-    return message.replace("Создание видео", "Генерация").replace("создать видео", "выполнить генерацию")
+    return (
+        message.replace("Создание видео временно недоступно", "Генерация временно недоступна")
+        .replace("Создание видео заняло", "Генерация заняла")
+        .replace("создать видео", "выполнить генерацию")
+    )
