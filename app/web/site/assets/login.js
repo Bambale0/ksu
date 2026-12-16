@@ -121,7 +121,7 @@
       }
 
       if (!enabled.email) {
-        setDisabled(byId("auth-email-send"), "Почтовый провайдер пока не настроен");
+        setDisabled(byId("auth-email-send"), "Отправка кодов по почте пока недоступна");
         byId("auth-email-input").disabled = true;
         byId("auth-email-form").insertAdjacentHTML(
           "afterend",

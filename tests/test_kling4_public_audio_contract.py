@@ -110,9 +110,11 @@ def test_generation_api_masks_technical_kling_error_without_disclosing_supplier(
     error = _generation_view(make_generation())["error"]
     assert error == kling4_public_failure_message("Kie createTask rejected: Credits insufficient")
     assert "kie" not in str(error).lower()
-    # Do not accidentally hide other models' specific error messages.
+    # The same public boundary applies to other models; internal evidence survives.
     raw = "Kie createTask rejected: Credits insufficient"
-    assert _generation_view(make_generation("seedance-2.5", raw))["error"] == raw
+    seedance = make_generation("seedance-2.5", raw)
+    assert _generation_view(seedance)["error"] == "Генерация временно недоступна. Попробуйте повторить позже."
+    assert seedance.error == raw
 
 
 def test_telegram_failure_uses_safe_copy_and_one_refund_notice():

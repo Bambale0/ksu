@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import CurrentUserDep, RedisDep, SessionDep
+from app.core.generation_errors import generation_public_error
 from app.db.batch_models import BatchGenerationJob
 from app.services.abuse_protection import ResourcePolicyError
 from app.services.aspect_ratio_policy import sanitize_aspect_ratio_parameters
@@ -65,7 +66,7 @@ async def _view(session: SessionDep, job: BatchGenerationJob, *, replayed: bool 
         "retail_initial_cost_credits": amount(retail_total), "admin_free": admin_free,
         "items": [{
             "id": str(item.id), "ordinal": item.ordinal, "input_url": item.input_url, "retry_count": item.retry_count,
-            "generation": {"id": str(generation.id), "status": generation.status, "result_url": generation.result_url, "error": generation.error, "cost_credits": amount(generation.cost_rox)},
+            "generation": {"id": str(generation.id), "status": generation.status, "result_url": generation.result_url, "error": generation_public_error(generation.error, status=generation.status, model_id=job.model_id), "cost_credits": amount(generation.cost_rox)},
         } for item, generation in rows],
         "created_at": job.created_at.isoformat(), "completed_at": job.completed_at.isoformat() if job.completed_at else None,
     }

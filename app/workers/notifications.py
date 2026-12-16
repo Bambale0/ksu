@@ -343,7 +343,7 @@ def _friendly_generation_error(error: str | None) -> str:
     if "moder" in value or "safety" in value or "content" in value:
         return "Сервис генерации отклонил запрос по правилам контента."
     if "validation" in value or "invalid" in value or "required" in value:
-        return "Провайдер отклонил параметры этой генерации."
+        return "Не удалось выполнить генерацию с выбранными настройками."
     return "Сервис генерации завершил задачу с ошибкой."
 
 
