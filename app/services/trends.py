@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import hashlib
@@ -21,6 +22,7 @@ from app.services.happywan_contract import happywan_reference_requirements
 from app.services.billing_access import BillingAccessService
 from app.services.image_resolution_policy import image_resolution_options
 from app.services.kling4_contract import KLING4_MAX_IMAGE_REFERENCES, KLING4_MAX_TOTAL_REFERENCES
+from app.services.media_probe import still_image_size_on_disk
 from app.services.model_catalog import ModelCatalog, ModelSpec
 from app.services.model_routing import video_references
 from app.services.model_ui_contract import MODEL_DEFAULTS, MODEL_FIELD_SUGGESTIONS
@@ -483,8 +485,16 @@ class TrendService:
                 if row is None or not ReferenceStaticStorage.local_url_exists(row.source_url):
                     raise TrendRecipeError("Загрузите свой проверенный файл в соответствующий референс")
                 # MIME alone cannot establish that video bytes are an image.
-                if entry["kind"] == "image" and (not row.width or not row.height or row.duration_ms):
-                    raise TrendRecipeError("Для фото нужен проверенный файл изображения")
+                if entry["kind"] == "image":
+                    if not row.width or not row.height:
+                        raise TrendRecipeError("Для фото нужен проверенный файл изображения")
+                    if row.duration_ms:
+                        # Old uploads can already have a synthetic duration stored.
+                        # Recheck the owned local bytes; never exempt by MIME or extension.
+                        path = ReferenceStaticStorage.path_for_url(row.source_url)
+                        dimensions = await asyncio.to_thread(still_image_size_on_disk, path) if path else None
+                        if dimensions != (row.width, row.height):
+                            raise TrendRecipeError("Для фото нужен проверенный файл изображения")
                 if entry["kind"] == "video" and (not row.video_codec or not row.duration_ms or row.duration_ms <= 0):
                     raise TrendRecipeError("Загрузите проверенный файл видео с видеодорожкой")
             await TrendService._verify_named_presets(session, schema)
