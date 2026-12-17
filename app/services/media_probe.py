@@ -5,10 +5,12 @@ import math
 import shutil
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
 from typing import BinaryIO, Any
+
+from PIL import Image
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +103,44 @@ def _parse_probe(payload: dict[str, Any]) -> MediaProbe:
         has_video=bool(video),
         container_brand=brand[:16] or None,
     )
+
+
+def still_image_size(stream: BinaryIO) -> tuple[int, int] | None:
+    """Decode a single-frame image without trusting its filename or MIME type."""
+    current = stream.tell()
+    try:
+        stream.seek(0)
+        with Image.open(stream) as image:
+            width, height = image.size
+            limit = Image.MAX_IMAGE_PIXELS
+            if (limit is not None and width * height > limit) or getattr(image, "is_animated", False):
+                return None
+            # JPEG verify() only checks headers; load() also checks the pixels.
+            image.load()
+            return width, height
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return None
+    finally:
+        stream.seek(current)
+
+
+def still_image_size_on_disk(path: Path) -> tuple[int, int] | None:
+    try:
+        with path.open("rb") as stream:
+            return still_image_size(stream)
+    except OSError:
+        return None
+
+
+def normalize_still_image_probe(stream: BinaryIO, probe: MediaProbe) -> MediaProbe:
+    # ffprobe can report one frame (40 ms) for an ordinary uploaded photo.
+    # Do not discard duration unless the original bytes decode as a still.
+    if probe.status != "ready" or not probe.duration_ms:
+        return probe
+    dimensions = still_image_size(stream)
+    if dimensions is None:
+        return probe
+    return replace(probe, width=dimensions[0], height=dimensions[1], duration_ms=None, fps=None)
 
 
 def probe_media_stream(stream: BinaryIO, filename: str = "upload") -> MediaProbe:

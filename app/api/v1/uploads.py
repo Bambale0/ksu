@@ -12,7 +12,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from app.api.deps import CurrentUserDep, RedisDep, SessionDep
 from app.core.config import settings
 from app.services.abuse_protection import AbuseProtectionService
-from app.services.media_probe import MediaProbe, probe_media_stream
+from app.services.media_probe import MediaProbe, normalize_still_image_probe, probe_media_stream
 from app.services.reference_static import ReferenceStaticStorage, ReferenceStaticStorageError
 from app.services.references import ReferenceService
 
@@ -191,6 +191,8 @@ async def upload_to_kie(
     probe = await asyncio.to_thread(probe_media_stream, file.file, filename)
     content_type = _probed_content_type(content_type, probe)
     kind = content_type.split("/", 1)[0]
+    if kind == "image" and probe.duration_ms:
+        probe = await asyncio.to_thread(normalize_still_image_probe, file.file, probe)
 
     existing = await ReferenceService.get_by_hash(
         session,
