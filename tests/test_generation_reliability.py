@@ -738,6 +738,75 @@ async def test_accepted_video_absolute_processing_budget(
 
 
 @pytest.mark.asyncio
+async def test_final_due_read_delivers_done_once_even_with_concurrent_worker(monkeypatch):
+    from app.db.models import WalletTransaction
+    from app.services.media_assets import MediaAssetService
+    from app.services.neironych_generation_provider import NeironychGenerationProviderService
+
+    user, _ = await _create_user_with_wallet("Last due read")
+    monkeypatch.setattr(settings, "neironych_generation_reconcile_max_age_seconds", 7200)
+    monkeypatch.setattr(settings, "neironych_poll_seconds", 0)
+    async with SessionFactory() as session:
+        g = Generation(
+            user_id=user.id, kind="text_to_video", status="generating", prompt="synthetic",
+            cost_rox=Decimal("3"), provider="neironych", external_id=str(uuid.uuid4()),
+            parameters={"_model_id": "seedance-2.5", "_provider_submitted_at": (
+                datetime.now(timezone.utc) - timedelta(seconds=1810)
+            ).isoformat()},
+        )
+        session.add(g)
+        await session.flush()
+        outbox = GenerationOutboxService.add(session, g.id)
+        await session.flush()
+        gid, external, oid = g.id, g.external_id, outbox.id
+        await session.commit()
+
+    calls = []
+
+    class Client:
+        def __init__(self, *_args):
+            pass
+
+        async def get_video(self, request_id):
+            calls.append(("get", request_id))
+            await asyncio.sleep(0.05)
+            return "done", "", {}
+
+        async def download_content_to(self, request_id, path, *, max_bytes):
+            calls.append(("download", request_id))
+            path.write_bytes(b"fixture video")
+            return "video/mp4"
+
+        async def aclose(self):
+            pass
+
+    async def persist_asset(*args, **kwargs):
+        calls.append(("persist", None))
+        return object()
+
+    monkeypatch.setattr("app.services.neironych_generation_provider.NeironychVideoClient", Client)
+    monkeypatch.setattr(MediaAssetService, "persist_ready_local_file", persist_asset)
+    monkeypatch.setattr(MediaAssetService, "public_view", lambda asset: {"url": "https://example.test/fixture.mp4"})
+
+    async def poll():
+        async with SessionFactory() as session:
+            await NeironychGenerationProviderService.sync_video(session, request_id=external, generation_id=gid)
+
+    await asyncio.gather(poll(), poll())
+    await poll()
+    assert calls == [("get", external), ("download", external), ("persist", None)]
+    async with SessionFactory() as session:
+        g = await session.get(Generation, gid)
+        outbox = await session.get(GenerationOutbox, oid)
+        assert (g.status, g.external_id, g.result_url) == ("succeeded", external, "https://example.test/fixture.mp4")
+        assert outbox.status == "completed"
+        assert not (await session.scalars(
+            select(WalletTransaction).where(WalletTransaction.reference_id == str(gid))
+        )).all()
+
+
+
+@pytest.mark.asyncio
 async def test_generation_hard_timeout_does_not_overwrite_concurrent_terminal_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
