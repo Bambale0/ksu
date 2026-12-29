@@ -701,7 +701,7 @@ async def test_accepted_video_absolute_processing_budget(
         )
         session.add(g)
         await session.flush()
-        outbox = await GenerationOutboxService.add(session, g.id)
+        outbox = GenerationOutboxService.add(session, g.id)
         await session.flush()
         gid, external, oid = g.id, g.external_id, outbox.id
         await session.commit()
