@@ -211,7 +211,7 @@ GENERATION_OUTBOX_LEASE_SECONDS=90
 GENERATION_SUBMISSION_MAX_ATTEMPTS=5
 GENERATION_SUBMISSION_UNKNOWN_TIMEOUT_SECONDS=900
 GENERATION_HARD_TIMEOUT_SECONDS=7200
-NEIRONYCH_GENERATION_RECONCILE_MAX_AGE_SECONDS=86400
+NEIRONYCH_GENERATION_RECONCILE_MAX_AGE_SECONDS=7200
 GENERATION_RECONCILE_INTERVAL_SECONDS=60
 GENERATION_RECONCILE_STALE_SECONDS=60
 GENERATION_RECOVERY_BATCH_SIZE=50
@@ -229,8 +229,8 @@ Recovery contract:
 - callback/reconciliation may bind the provider task later;
 - unresolved uncertain submission fails/refunds once after the unknown-submission timeout;
 - accepted provider work beyond `GENERATION_HARD_TIMEOUT_SECONDS` remains in reconciliation, without assuming failure;
-- an accepted Neironych job still unresolved for the configured budget (default 24 hours) after its hard-timeout reconciliation starts is parked durably: `generations.parameters._neironych_manual_review_required=true` and an active `generation_outbox` row moves to `manual_review`. Its generation, debit and external task binding are retained. The next recovery scan also applies this budget to previously marked jobs;
-- adjust the 1–168 hour budget through the authenticated admin runtime setting `neironych_generation_reconciliation`: read the current revision through the runtime settings endpoint, submit `max_age_seconds` and `revision` to `POST /runtime/neironych-generation-reconciliation` with confirmation, fresh MFA and the standard idempotency header. An absent DB override uses the environment bootstrap; unavailable or invalid policy defers parking for that scan. Changing the budget does not reopen already-parked jobs;
+- an accepted Neironych video polls only for its total processing window measured from the recorded provider submission: 30 minutes for Seedance and other video models, two hours for HappyWan. These are the current gateway processing limits, not guaranteed result times. The first due read at or after the budget fences the active outbox (`manual_review`) and sets `generations.parameters._neironych_manual_review_required=true` before the final GET; a verified success completes normally, an uncertain result retains generation, debit and original external task binding without further automatic polling or resubmission. An upstream `expired`/`timeout` means an uncertain accepted task and parks immediately, without refund or fallback. Previously parked and terminal tasks remain unchanged;
+- the authenticated admin runtime setting `neironych_generation_reconciliation` retains its existing schema: `max_age_seconds` is now an absolute cap from submission, not an additional window. The actual limit is the smaller of this cap and the gateway model processing limit (old large values cannot extend it). Read the current revision and submit `max_age_seconds` and `revision` to `POST /runtime/neironych-generation-reconciliation` with confirmation, fresh MFA and the standard idempotency header. An absent DB override uses the 7200-second bootstrap; invalid legacy overrides use the model processing limit. Changing the budget does not reopen already-parked jobs;
 - no automatic request, fallback or refund is triggered by parking. Review the existing external status with the saved task ID (GET only). Internal `sync_video(..., allow_manual_review=True)` can finalize verified success using the current asset/terminal paths; unknown or unsuccessful outcomes stay in review for a separately authorized decision. Do not clear the markers or requeue solely because the budget expired;
 - provider success without usable result media is not finalized as a charged empty success.
 
