@@ -1,3 +1,4 @@
+import asyncio
 import random
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -572,7 +573,7 @@ async def test_old_accepted_neironych_job_is_parked_without_spending_and_allows_
 
     async with SessionFactory() as session:
         generations = []
-        for provider, elapsed in [("neironych", 3601), ("neironych", 3000), ("kie", 3601)]:
+        for provider, model, elapsed in [("neironych", "seedance-2.5", 1810), ("neironych", "happywan", 3000), ("kie", "seedance-2.5", 1810)]:
             g = Generation(
                 user_id=user.id,
                 kind="text_to_video",
@@ -582,9 +583,8 @@ async def test_old_accepted_neironych_job_is_parked_without_spending_and_allows_
                 provider=provider,
                 external_id=str(uuid.uuid4()),
                 parameters={
-                    "_reconciliation_required": True,
-                    "_reconciliation_reason": "hard_timeout",
-                    "_reconciliation_started_at": (now - timedelta(seconds=elapsed)).isoformat(),
+                    "_model_id": model,
+                    "_provider_submitted_at": (now - timedelta(seconds=elapsed)).isoformat(),
                 },
             )
             generations.append(g)
@@ -596,9 +596,6 @@ async def test_old_accepted_neironych_job_is_parked_without_spending_and_allows_
         outbox[0].status = "processing"
         outbox[0].lease_until = now + timedelta(seconds=60)
         await session.commit()
-
-    await GenerationWorkerService._park_expired_neironych_reconciliation()
-    await GenerationWorkerService._park_expired_neironych_reconciliation()
 
     calls = []
     state = "expired"
@@ -628,6 +625,10 @@ async def test_old_accepted_neironych_job_is_parked_without_spending_and_allows_
     monkeypatch.setattr(MediaAssetService, "public_view", lambda asset: {"url": "https://example.test/fixture.mp4"})
 
     gid, external_id, outbox_id = target
+    # The first due read after 30 minutes is the last automatic GET.
+    async with SessionFactory() as session:
+        await NeironychGenerationProviderService.sync_video(session, request_id=external_id, generation_id=gid)
+        assert calls == [("get", external_id)]
     async with SessionFactory() as session:
         await GenerationOutboxService.release(session, outbox_id, error="late worker release")
         parked = await session.get(Generation, gid)
@@ -640,13 +641,13 @@ async def test_old_accepted_neironych_job_is_parked_without_spending_and_allows_
 
     async with SessionFactory() as session:
         await NeironychGenerationProviderService.sync_video(session, request_id=external_id, generation_id=gid)
-        assert calls == []
+        assert calls == [("get", external_id)]
     async with SessionFactory() as session:
         result = await NeironychGenerationProviderService.sync_video(
             session, request_id=external_id, generation_id=gid, allow_manual_review=True,
         )
         assert (result.status, result.provider, result.external_id) == ("generating", "neironych", external_id)
-        assert calls == [("get", external_id)]
+        assert calls == [("get", external_id), ("get", external_id)]
 
     state = "succeeded"
     for _ in range(2):
@@ -666,6 +667,144 @@ async def test_old_accepted_neironych_job_is_parked_without_spending_and_allows_
                 select(WalletTransaction).where(WalletTransaction.reference_id == str(gid))
             )
         ).all()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "model,age,status,parked",
+    [
+        ("seedance-2.5", 1780, "processing", False),
+        ("seedance-2.5", 1810, "processing", True),
+        ("seedance-2.5", 1780, "expired", True),
+        ("kling-4.0", 1810, "processing", True),
+        ("happywan", 7180, "processing", False),
+        ("happywan", 7210, "processing", True),
+    ],
+)
+async def test_accepted_video_absolute_processing_budget(
+    monkeypatch, model, age, status, parked,
+):
+    from app.db.models import WalletTransaction
+    from app.services.generation_reliability import MANUAL_REVIEW_STATUS, NEIRONYCH_MANUAL_REVIEW_KEY
+    from app.services.neironych_generation_provider import NeironychGenerationProviderService
+
+    user, _ = await _create_user_with_wallet("Provider deadline")
+    now = datetime.now(timezone.utc)
+    # Even an old configured 24h value cannot override a provider's processing window.
+    monkeypatch.setattr(settings, "neironych_generation_reconcile_max_age_seconds", 86400)
+    monkeypatch.setattr(settings, "neironych_poll_seconds", 0)
+    async with SessionFactory() as session:
+        g = Generation(
+            user_id=user.id, kind="text_to_video", status="generating", prompt="synthetic",
+            cost_rox=Decimal("3"), provider="neironych", external_id=str(uuid.uuid4()),
+            parameters={"_model_id": model, "_provider_submitted_at": (now - timedelta(seconds=age)).isoformat(),
+                        "_provider_route": ["neironych", "nexus"], "_provider_route_index": 0},
+        )
+        session.add(g)
+        await session.flush()
+        outbox = GenerationOutboxService.add(session, g.id)
+        await session.flush()
+        gid, external, oid = g.id, g.external_id, outbox.id
+        await session.commit()
+
+    calls = []
+
+    class Client:
+        def __init__(self, *_args):
+            pass
+
+        async def get_video(self, request_id):
+            calls.append(request_id)
+            return status, "timeout" if status == "expired" else "", {}
+
+        async def aclose(self):
+            pass
+
+    monkeypatch.setattr("app.services.neironych_generation_provider.NeironychVideoClient", Client)
+    for _ in range(2):
+        async with SessionFactory() as session:
+            await NeironychGenerationProviderService.sync_video(session, request_id=external, generation_id=gid)
+    async with SessionFactory() as session:
+        g = await session.get(Generation, gid)
+        outbox = await session.get(GenerationOutbox, oid)
+        assert bool(g.parameters.get(NEIRONYCH_MANUAL_REVIEW_KEY)) == parked
+        assert (g.status, g.provider, g.external_id) == ("generating", "neironych", external)
+        assert g.parameters["_provider_route_index"] == 0
+        assert outbox.status == (MANUAL_REVIEW_STATUS if parked else "pending")
+        assert not (await session.scalars(
+            select(WalletTransaction).where(WalletTransaction.reference_id == str(gid))
+        )).all()
+    assert calls == [external] * (1 if parked else 2)
+
+
+
+@pytest.mark.asyncio
+async def test_final_due_read_delivers_done_once_even_with_concurrent_worker(monkeypatch):
+    from app.db.models import WalletTransaction
+    from app.services.media_assets import MediaAssetService
+    from app.services.neironych_generation_provider import NeironychGenerationProviderService
+
+    user, _ = await _create_user_with_wallet("Last due read")
+    monkeypatch.setattr(settings, "neironych_generation_reconcile_max_age_seconds", 7200)
+    monkeypatch.setattr(settings, "neironych_poll_seconds", 0)
+    async with SessionFactory() as session:
+        g = Generation(
+            user_id=user.id, kind="text_to_video", status="generating", prompt="synthetic",
+            cost_rox=Decimal("3"), provider="neironych", external_id=str(uuid.uuid4()),
+            parameters={"_model_id": "seedance-2.5", "_provider_submitted_at": (
+                datetime.now(timezone.utc) - timedelta(seconds=1810)
+            ).isoformat()},
+        )
+        session.add(g)
+        await session.flush()
+        outbox = GenerationOutboxService.add(session, g.id)
+        await session.flush()
+        gid, external, oid = g.id, g.external_id, outbox.id
+        await session.commit()
+
+    calls = []
+
+    class Client:
+        def __init__(self, *_args):
+            pass
+
+        async def get_video(self, request_id):
+            calls.append(("get", request_id))
+            await asyncio.sleep(0.05)
+            return "done", "", {}
+
+        async def download_content_to(self, request_id, path, *, max_bytes):
+            calls.append(("download", request_id))
+            path.write_bytes(b"fixture video")
+            return "video/mp4"
+
+        async def aclose(self):
+            pass
+
+    async def persist_asset(*args, **kwargs):
+        calls.append(("persist", None))
+        return object()
+
+    monkeypatch.setattr("app.services.neironych_generation_provider.NeironychVideoClient", Client)
+    monkeypatch.setattr(MediaAssetService, "persist_ready_local_file", persist_asset)
+    monkeypatch.setattr(MediaAssetService, "public_view", lambda asset: {"url": "https://example.test/fixture.mp4"})
+
+    async def poll():
+        async with SessionFactory() as session:
+            await NeironychGenerationProviderService.sync_video(session, request_id=external, generation_id=gid)
+
+    await asyncio.gather(poll(), poll())
+    await poll()
+    assert calls == [("get", external), ("download", external), ("persist", None)]
+    async with SessionFactory() as session:
+        g = await session.get(Generation, gid)
+        outbox = await session.get(GenerationOutbox, oid)
+        assert (g.status, g.external_id, g.result_url) == ("succeeded", external, "https://example.test/fixture.mp4")
+        assert outbox.status == "completed"
+        assert not (await session.scalars(
+            select(WalletTransaction).where(WalletTransaction.reference_id == str(gid))
+        )).all()
+
 
 
 @pytest.mark.asyncio

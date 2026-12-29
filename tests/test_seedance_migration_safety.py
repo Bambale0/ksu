@@ -186,7 +186,8 @@ async def test_worker_recovers_lost_video_response_without_switch(monkeypatch, i
 @pytest.mark.parametrize(
     "upstream_state,error,expected_provider,expected_status",
     [
-        ("expired", "", "kie", "retry"),
+        ("expired", "", "neironych", "generating"),
+        ("timeout", "generation_timeout", "neironych", "generating"),
         ("failed", "provider_generation_failed", "neironych", "failed"),
         ("failed", "copyright restrictions", "neironych", "failed"),
     ],
@@ -243,8 +244,10 @@ async def test_terminal_video_outcome_and_refund(
             session, request_id=external_id, generation_id=gid
         )
         assert (g.provider, g.status) == (expected_provider, expected_status)
-        if upstream_state == "expired":
-            assert g.parameters["_provider_attempts"][0]["external_id"] == external_id
+        if upstream_state in {"expired", "timeout"}:
+            assert g.external_id == external_id
+            assert g.parameters["_provider_route_index"] == 0
+            assert g.parameters["_neironych_manual_review_required"] is True
             rows = list(
                 (
                     await session.scalars(
@@ -252,7 +255,8 @@ async def test_terminal_video_outcome_and_refund(
                     )
                 ).all()
             )
-            assert not rows  # No refund while fallback remains viable.
+            assert not rows  # Accepted outcome is uncertain; no fallback or refund.
+            return
         await GenerationProviderService.fail_and_refund(session, gid, "final failure")
         await GenerationProviderService.fail_and_refund(session, gid, "duplicate terminal delivery")
         rows = list(

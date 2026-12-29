@@ -11,11 +11,13 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from PIL import Image, UnidentifiedImageError
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.models import Generation
+from app.db.reliability_models import GenerationOutbox
 from app.providers.neironych_errors import (
     error_disposition,
     request_identifier,
@@ -32,7 +34,11 @@ from app.providers.neironych_video import (
 from app.services.feed_static import FeedStaticStorage
 from app.services.generation_provider import GenerationProviderService
 from app.services.generation_provider_routing import idempotency_key, switch_to_fallback
-from app.services.generation_reliability import NEIRONYCH_MANUAL_REVIEW_KEY, GenerationOutboxService
+from app.services.generation_reliability import (
+    MANUAL_REVIEW_STATUS,
+    NEIRONYCH_MANUAL_REVIEW_KEY,
+    GenerationOutboxService,
+)
 from app.services.happywan_contract import HAPPYWAN_MODEL, prepare_happywan_product_recipe
 from app.services.media_assets import MediaAssetService
 from app.services.neironych_video_contracts import (
@@ -42,6 +48,12 @@ from app.services.neironych_video_contracts import (
     prepare_neironych_kling_input,
 )
 from app.services.reference_static import ReferenceStaticStorage
+from app.services.neironych_reconciliation_policy import (
+    MIN_CONFIGURED_BUDGET_SECONDS,
+    configured_neironych_reconciliation,
+    provider_processing_limit_seconds,
+    provider_submitted_at,
+)
 from app.services.neironych_reference_validation import (
     ReferenceValidationError,
     normalize_seedance_image_references,
@@ -593,6 +605,30 @@ class NeironychGenerationProviderService:
         return locked
 
     @classmethod
+    async def _park_accepted_video(
+        cls, session: AsyncSession, generation: Generation, *, reason: str, now: datetime,
+    ) -> None:
+        # Caller holds the generation row lock. Same lock order as terminal completion.
+        outbox = await session.scalar(
+            select(GenerationOutbox)
+            .where(GenerationOutbox.generation_id == generation.id)
+            .with_for_update()
+        )
+        params = dict(generation.parameters or {})
+        params["_reconciliation_required"] = True
+        params["_reconciliation_reason"] = reason
+        params.setdefault("_reconciliation_started_at", now.isoformat())
+        params[NEIRONYCH_MANUAL_REVIEW_KEY] = True
+        params["_neironych_manual_review_at"] = now.isoformat()
+        generation.parameters = params
+        generation.status = "generating"
+        generation.error = "Provider outcome needs manual reconciliation; no generation was resubmitted."
+        if outbox is not None and outbox.status in {"pending", "processing"}:
+            outbox.status = MANUAL_REVIEW_STATUS
+            outbox.lease_until = None
+            outbox.last_error = "Provider outcome requires manual reconciliation"
+
+    @classmethod
     async def sync_video(
         cls,
         session: AsyncSession,
@@ -623,9 +659,35 @@ class NeironychGenerationProviderService:
                     return generation
             except (TypeError, ValueError):
                 pass
+        final_budget_poll = False
+        if not params.get(NEIRONYCH_MANUAL_REVIEW_KEY):
+            model_id = cls._model_id(generation)
+            age_seconds = (now - provider_submitted_at(generation)).total_seconds()
+            provider_limit = provider_processing_limit_seconds(model_id)
+            # Avoid reading the operator setting on the ordinary fast path.
+            if age_seconds >= min(provider_limit, MIN_CONFIGURED_BUDGET_SECONDS):
+                try:
+                    policy = await configured_neironych_reconciliation(session)
+                    limit = policy.effective_max_age_seconds(model_id)
+                except ValidationError:
+                    # A legacy/invalid override must not extend an external processing deadline.
+                    logger.warning("generation_reconciliation_policy_invalid provider=neironych")
+                    limit = provider_limit
+                if age_seconds >= limit:
+                    # Fence the automatic outbox before the last read. A concurrent recovery
+                    # worker now sees manual review; it cannot start another paid request.
+                    await cls._park_accepted_video(
+                        session, generation, reason="provider_processing_budget", now=now,
+                    )
+                    params = dict(generation.parameters or {})
+                    final_budget_poll = True
         params["_neironych_next_poll_at"] = (now + timedelta(seconds=settings.neironych_poll_seconds)).isoformat()
         generation.parameters = params
         await session.commit()
+        if final_budget_poll:
+            logger.warning(
+                "generation_reconciliation_final_poll generation=%s provider=neironych", generation_id,
+            )
 
         client = NeironychVideoClient(settings.neironych_api_key, settings.neironych_api_base_url)
         try:
@@ -665,7 +727,7 @@ class NeironychGenerationProviderService:
                     )
                 finally:
                     path.unlink(missing_ok=True)
-            if is_failure_status(status):
+            if is_failure_status(status) or status == "timeout":
                 generation = await session.scalar(
                     select(Generation).where(Generation.id == generation_id).with_for_update()
                     .execution_options(populate_existing=True)
@@ -674,15 +736,30 @@ class NeironychGenerationProviderService:
                     return generation
                 if generation.provider != "neironych" or generation.external_id != request_id:
                     return generation
-                if (generation.parameters or {}).get(NEIRONYCH_MANUAL_REVIEW_KEY):
-                    # Even a late technical failure cannot initiate a new paid request or refund.
-                    return generation
                 reason = provider_error or f"Neironych generation failed ({status})"
-                technical = status == "expired" or any(
-                    marker in reason.lower()
-                    for marker in ("timeout", "timed out", "unavailable", "internal server error")
+                # Gateway public "expired" means internal processing timeout, not a
+                # definitive rejection: its accepted task may subsequently become done.
+                ambiguous_timeout = status in {"expired", "timeout"} or (
+                    not cls._policy_error(reason)
+                    and any(marker in reason.lower() for marker in ("timeout", "timed out"))
                 )
-                if technical and not cls._policy_error(reason):
+                if ambiguous_timeout:
+                    if not (generation.parameters or {}).get(NEIRONYCH_MANUAL_REVIEW_KEY):
+                        await cls._park_accepted_video(
+                            session, generation, reason="provider_expired", now=datetime.now(timezone.utc),
+                        )
+                        await session.commit()
+                        logger.warning(
+                            "generation_reconciliation_parked generation=%s provider=neironych reason=expired",
+                            generation_id,
+                        )
+                    return generation
+                if (generation.parameters or {}).get(NEIRONYCH_MANUAL_REVIEW_KEY):
+                    # A definitive failed/cancelled receipt on the final automatic read
+                    # can settle normally. Uncertain/manual outcomes are never retried.
+                    if not final_budget_poll or status not in {"failed", "cancelled", "canceled"}:
+                        return generation
+                elif any(marker in reason.lower() for marker in ("unavailable", "internal server error")) and not cls._policy_error(reason):
                     return await cls._fallback_or_fail(
                         session, generation, reason=reason, terminal_failure=True,
                     )
